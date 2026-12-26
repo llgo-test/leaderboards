@@ -142,6 +142,11 @@ func RunSuite(cfg Config) (*SuiteReport, error) {
 		binDir = tmp
 		cleanupDir = tmp
 	} else {
+		absDir, err := filepath.Abs(binDir)
+		if err != nil {
+			return nil, fmt.Errorf("resolve keep-bins path %s: %w", binDir, err)
+		}
+		binDir = absDir
 		if err := os.MkdirAll(binDir, 0o755); err != nil {
 			return nil, fmt.Errorf("mkdir %s: %w", binDir, err)
 		}
