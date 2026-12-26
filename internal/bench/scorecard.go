@@ -42,6 +42,8 @@ func RenderScorecard(rep *SuiteReport, opts ScorecardOptions) string {
 	sb.WriteString(fmt.Sprintf("| **Methodology** | Interleaved alternating runs=`%d`, warmup=`%d`, quick=`%v` |\n", rep.Runs, rep.Warmup, rep.Quick))
 	sb.WriteString(fmt.Sprintf("| **Zero-Hack Checksum Parity** | **%s** |\n\n", parityBadge))
 
+	sb.WriteString("> **Metrics & Units Guide**: **\u2191 Higher is better** for `Speedup vs Go (x)`, `Relative Speed`, and HTTP throughput (`qps` = requests/sec). **\u2193 Lower is better** for `Median Time (ms)`, `IQR Jitter (ms)`, `Build Cold / Warm (ms)` (`cold / warm` cached rebuild), `Stripped / Wasm Size (KiB/MiB)`, `Peak RSS (KiB/MiB)`, per-op latency (`ns/op`, `us/op`), and HTTP tail latency (`p99 us`).\n\n")
+
 	// Embedded SVG visual charts.
 	sb.WriteString("## Visual Overview\n\n")
 	sb.WriteString(fmt.Sprintf("![Overview Speedup vs Go](%s)\n\n", path.Join(opts.ChartsRelDir, "overview_speedup.svg")))
@@ -53,8 +55,13 @@ func RenderScorecard(rep *SuiteReport, opts ScorecardOptions) string {
 	writeMermaidHeadline(&sb, rep, meta)
 
 	// Competitor Matrix Table.
+	hasWarmOverall := reportHasWarmBuilds(rep)
 	sb.WriteString("## Competitor Toolchain Matrix\n\n")
-	sb.WriteString("| Compiler | Family | Language | Status / Version | Passed | Geomean vs Go | Median Build | Median Binary | Wasm |\n")
+	if hasWarmOverall {
+		sb.WriteString("| Compiler | Family | Language | Status / Version | Passed | Geomean vs Go (x \u2191) | Median Build Cold / Warm (ms \u2193) | Median Stripped Size (\u2193) | Wasm |\n")
+	} else {
+		sb.WriteString("| Compiler | Family | Language | Status / Version | Passed | Geomean vs Go (x \u2191) | Median Cold Build (ms \u2193) | Median Stripped Size (\u2193) | Wasm |\n")
+	}
 	sb.WriteString("|---|---|---|---|---:|---:|---:|---:|---|\n")
 
 	inventory := rep.CompilerInfo
@@ -64,7 +71,7 @@ func RenderScorecard(rep *SuiteReport, opts ScorecardOptions) string {
 		}
 	}
 	for _, ci := range inventory {
-		passCnt, attCnt, gm, medBuild, medSize := summarizeCompilerOverall(rep, ci.ID)
+		passCnt, attCnt, gm, medBuild, medWarm, medSize := summarizeCompilerOverall(rep, ci.ID)
 		verCell := fmt.Sprintf("`%s`", truncate(ci.Version, 56))
 		if !ci.Available {
 			verCell = "**UNAVAILABLE**"
@@ -82,7 +89,11 @@ func RenderScorecard(rep *SuiteReport, opts ScorecardOptions) string {
 		}
 		buildCell := "-"
 		if medBuild > 0 {
-			buildCell = fmt.Sprintf("%.0f ms", medBuild)
+			if hasWarmOverall && medWarm > 0 {
+				buildCell = fmt.Sprintf("%.0f / %.0f ms", medBuild, medWarm)
+			} else {
+				buildCell = fmt.Sprintf("%.0f ms", medBuild)
+			}
 		}
 		sizeCell := "-"
 		if medSize > 0 {
@@ -102,17 +113,29 @@ func RenderScorecard(rep *SuiteReport, opts ScorecardOptions) string {
 	for _, dim := range dims {
 		sb.WriteString(fmt.Sprintf("## Dimension: %s\n\n", dimensionTitle(dim)))
 		dimHasWasm := false
+		dimHasWarm := false
 		for _, b := range rep.Benchmarks {
-			if b.Dimension == dim && b.Wasm {
+			if b.Dimension != dim {
+				continue
+			}
+			if b.Wasm {
 				dimHasWasm = true
-				break
+			}
+			for _, r := range b.Compilers {
+				if r.WarmBuildMS > 0 {
+					dimHasWarm = true
+				}
 			}
 		}
+		buildCol := "Cold Build (ms \u2193)"
+		if dimHasWarm {
+			buildCol = "Build Cold / Warm (ms \u2193)"
+		}
 		if dimHasWasm {
-			sb.WriteString("| Benchmark | Compiler | Status | Relative Speed | Speedup vs Go | Median (ms) | IQR (ms) | Build (ms) | Wasm Raw | Wasm Gzip (-9) | Checksum |\n")
+			sb.WriteString(fmt.Sprintf("| Benchmark | Compiler | Status | Relative Speed (\u2191) | Speedup vs Go (x \u2191) | Median Time (ms \u2193) | IQR (ms \u2193) | %s | Wasm Raw (\u2193) | Wasm Gzip (-9) (\u2193) | Checksum |\n", buildCol))
 			sb.WriteString("|---|---|---|---|---:|---:|---:|---:|---:|---:|---|\n")
 		} else {
-			sb.WriteString("| Benchmark | Compiler | Status | Relative Speed | Speedup vs Go | Median (ms) | IQR (ms) | Build (ms) | Stripped | Peak RSS | Checksum |\n")
+			sb.WriteString(fmt.Sprintf("| Benchmark | Compiler | Status | Relative Speed (\u2191) | Speedup vs Go (x \u2191) | Median Time (ms \u2193) | IQR (ms \u2193) | %s | Stripped Size (\u2193) | Peak RSS (\u2193) | Checksum |\n", buildCol))
 			sb.WriteString("|---|---|---|---|---:|---:|---:|---:|---:|---:|---|\n")
 		}
 
@@ -126,30 +149,29 @@ func RenderScorecard(rep *SuiteReport, opts ScorecardOptions) string {
 					continue
 				}
 				if r.Status != "PASS" {
-					if dimHasWasm {
-						sb.WriteString(fmt.Sprintf("| `%s` | `%s` | **%s** | - | - | - | - | %.0f | - | - | %s |\n",
-							b.ID, r.Compiler, r.Status, r.BuildMS, truncate(r.Error, 44)))
-					} else {
-						sb.WriteString(fmt.Sprintf("| `%s` | `%s` | **%s** | - | - | - | - | %.0f | - | - | %s |\n",
-							b.ID, r.Compiler, r.Status, r.BuildMS, truncate(r.Error, 44)))
+					buildFailStr := "-"
+					if r.BuildMS > 0 {
+						buildFailStr = fmt.Sprintf("%.0f ms", r.BuildMS)
 					}
+					sb.WriteString(fmt.Sprintf("| `%s` | `%s` | **%s** | - | - | - | - | %s | - | - | %s |\n",
+						b.ID, r.Compiler, r.Status, buildFailStr, truncate(r.Error, 44)))
 					continue
 				}
 				bar := renderUnicodeBar(r.SpeedupVsGo, maxSpeedup, 10)
 				badge := formatSpeedupBadge(r.Compiler, r.SpeedupVsGo)
-				buildStr := fmt.Sprintf("%.0f", r.BuildMS)
+				buildStr := fmt.Sprintf("%.0f ms", r.BuildMS)
 				if r.WarmBuildMS > 0 {
-					buildStr = fmt.Sprintf("%.0f / %.0f", r.BuildMS, r.WarmBuildMS)
+					buildStr = fmt.Sprintf("%.0f / %.0f ms", r.BuildMS, r.WarmBuildMS)
 				}
 				if dimHasWasm {
-					sb.WriteString(fmt.Sprintf("| `%s` | `%s` | PASS | `%s` | %s | %.2f | %.2f | %s | %s | %s | `%s` |\n",
+					sb.WriteString(fmt.Sprintf("| `%s` | `%s` | PASS | `%s` | %s | %.2f ms | %.2f ms | %s | %s | %s | `%s` |\n",
 						b.ID, r.Compiler, bar, badge, r.MedianMS, r.IQRMS, buildStr,
 						formatKiB(float64(r.WasmBytes)/1024.0), formatKiB(float64(r.WasmGzipBytes)/1024.0),
 						truncate(r.Checksum, 16)))
 				} else {
-					sb.WriteString(fmt.Sprintf("| `%s` | `%s` | PASS | `%s` | %s | %.2f | %.2f | %s | %s | %d KiB | `%s` |\n",
+					sb.WriteString(fmt.Sprintf("| `%s` | `%s` | PASS | `%s` | %s | %.2f ms | %.2f ms | %s | %s | %s | `%s` |\n",
 						b.ID, r.Compiler, bar, badge, r.MedianMS, r.IQRMS, buildStr,
-						formatKiB(float64(r.StrippedBytes)/1024.0), r.MaxRSSKB,
+						formatKiB(float64(r.StrippedBytes)/1024.0), formatKiB(float64(r.MaxRSSKB)),
 						truncate(r.Checksum, 16)))
 				}
 			}
@@ -166,7 +188,7 @@ func RenderScorecard(rep *SuiteReport, opts ScorecardOptions) string {
 				continue
 			}
 			sb.WriteString(fmt.Sprintf("<details>\n<summary>Sub-benchmark breakdown: <code>%s</code> (%s)</summary>\n\n", b.ID, b.Title))
-			sb.WriteString("| Subcase |")
+			sb.WriteString("| Subcase | Unit / Goal |")
 			var passComps []CompilerRun
 			for _, c := range b.Compilers {
 				if c.Status == "PASS" {
@@ -174,18 +196,23 @@ func RenderScorecard(rep *SuiteReport, opts ScorecardOptions) string {
 					sb.WriteString(fmt.Sprintf(" `%s` |", c.Compiler))
 				}
 			}
-			sb.WriteString("\n|---|")
+			sb.WriteString("\n|---|---|")
 			for range passComps {
 				sb.WriteString("---:|")
 			}
 			sb.WriteString("\n")
 			for _, subName := range subNames {
-				sb.WriteString(fmt.Sprintf("| `%s` |", subName))
+				goal := inferSubcaseGoal(passComps, subName)
+				bestComp := bestSubcaseCompiler(passComps, subName)
+				sb.WriteString(fmt.Sprintf("| `%s` | %s |", subName, goal))
 				for _, c := range passComps {
 					cell := "-"
 					for _, sr := range c.SubResults {
 						if sr.Name == subName {
 							cell = formatSubCell(sr)
+							if c.Compiler == bestComp && len(passComps) > 1 {
+								cell = "**" + cell + "**"
+							}
 							break
 						}
 					}
@@ -221,7 +248,7 @@ func writeMermaidHeadline(sb *strings.Builder, rep *SuiteReport, meta map[string
 			labels = append(labels, fmt.Sprintf("%q", comp))
 			speedups = append(speedups, gm)
 		}
-		_, _, _, _, medSize := summarizeCompilerOverall(rep, comp)
+		_, _, _, _, _, medSize := summarizeCompilerOverall(rep, comp)
 		if medSize > 0 {
 			sizeLabels = append(sizeLabels, fmt.Sprintf("%q", comp))
 			sizes = append(sizes, medSize)
@@ -244,7 +271,7 @@ func writeMermaidHeadline(sb *strings.Builder, rep *SuiteReport, meta map[string
 		sb.WriteString("```mermaid\nxychart-beta\n")
 		sb.WriteString("    title \"Overall Geometric-Mean Speedup vs Go (higher is better)\"\n")
 		sb.WriteString(fmt.Sprintf("    x-axis [%s]\n", strings.Join(labels, ", ")))
-		sb.WriteString(fmt.Sprintf("    y-axis \"Speedup (x)\" 0 --> %.2f\n", niceAxisMax(maxS)))
+		sb.WriteString(fmt.Sprintf("    y-axis \"Speedup vs Go (x, higher is better)\" 0 --> %.2f\n", niceAxisMax(maxS)))
 		sb.WriteString(fmt.Sprintf("    bar [%s]\n", strings.Join(vals, ", ")))
 		sb.WriteString("```\n\n")
 	}
@@ -260,7 +287,7 @@ func writeMermaidHeadline(sb *strings.Builder, rep *SuiteReport, meta map[string
 		sb.WriteString("```mermaid\nxychart-beta\n")
 		sb.WriteString("    title \"Median Stripped Binary Size in KiB (lower is better)\"\n")
 		sb.WriteString(fmt.Sprintf("    x-axis [%s]\n", strings.Join(sizeLabels, ", ")))
-		sb.WriteString(fmt.Sprintf("    y-axis \"Size (KiB)\" 0 --> %.0f\n", niceAxisMax(maxK)))
+		sb.WriteString(fmt.Sprintf("    y-axis \"Binary Size (KiB, lower is better)\" 0 --> %.0f\n", niceAxisMax(maxK)))
 		sb.WriteString(fmt.Sprintf("    bar [%s]\n", strings.Join(vals, ", ")))
 		sb.WriteString("```\n\n")
 	}
@@ -288,8 +315,19 @@ func countParityStats(rep *SuiteReport) (verified, total, mismatches int) {
 	return verified, total, mismatches
 }
 
-func summarizeCompilerOverall(rep *SuiteReport, comp string) (pass, attempted int, geomeanSpeedup, medBuildMS, medSizeKiB float64) {
-	var speedups, builds, sizes []float64
+func reportHasWarmBuilds(rep *SuiteReport) bool {
+	for _, b := range rep.Benchmarks {
+		for _, r := range b.Compilers {
+			if r.WarmBuildMS > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func summarizeCompilerOverall(rep *SuiteReport, comp string) (pass, attempted int, geomeanSpeedup, medBuildMS, medWarmMS, medSizeKiB float64) {
+	var speedups, builds, warms, sizes []float64
 	for _, b := range rep.Benchmarks {
 		for _, r := range b.Compilers {
 			if r.Compiler != comp {
@@ -304,8 +342,15 @@ func summarizeCompilerOverall(rep *SuiteReport, comp string) (pass, attempted in
 				if r.SpeedupVsGo > 0 {
 					speedups = append(speedups, r.SpeedupVsGo)
 				}
-				if r.BuildMS > 0 {
-					builds = append(builds, r.BuildMS)
+				cold := r.ColdBuildMS
+				if cold <= 0 {
+					cold = r.BuildMS
+				}
+				if cold > 0 {
+					builds = append(builds, cold)
+				}
+				if r.WarmBuildMS > 0 {
+					warms = append(warms, r.WarmBuildMS)
 				}
 				if !b.Wasm && r.StrippedBytes > 0 {
 					sizes = append(sizes, float64(r.StrippedBytes)/1024.0)
@@ -317,10 +362,13 @@ func summarizeCompilerOverall(rep *SuiteReport, comp string) (pass, attempted in
 	if len(builds) > 0 {
 		medBuildMS, _, _, _ = summarizeFloats(builds)
 	}
+	if len(warms) > 0 {
+		medWarmMS, _, _, _ = summarizeFloats(warms)
+	}
 	if len(sizes) > 0 {
 		medSizeKiB, _, _, _ = summarizeFloats(sizes)
 	}
-	return pass, attempted, geomeanSpeedup, medBuildMS, medSizeKiB
+	return pass, attempted, geomeanSpeedup, medBuildMS, medWarmMS, medSizeKiB
 }
 
 func maxBenchmarkSpeedup(b BenchmarkReport) float64 {

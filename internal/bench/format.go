@@ -3,6 +3,7 @@ package bench
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -11,7 +12,8 @@ func RenderMarkdown(rep *SuiteReport) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("## Benchmark Results (%s/%s, runs=%d, quick=%v)\n\n",
 		rep.GOOS, rep.GOARCH, rep.Runs, rep.Quick))
-	sb.WriteString("| Dimension | Benchmark | Compiler | Status | Median (ms) | IQR (ms) | Min..Max (ms) | vs Go | Build (ms) | Stripped (KiB) | Peak RSS (KiB) | Checksum |\n")
+	sb.WriteString("> Legend: **\u2191 higher is better** (`Speedup vs Go`, `qps`); **\u2193 lower is better** (`Median`, `IQR`, `Min..Max`, `Build`, `Stripped`, `Peak RSS`, `ns/op`, `us/op`, `p99`).\n\n")
+	sb.WriteString("| Dimension | Benchmark | Compiler | Status | Median (ms \u2193) | IQR (ms \u2193) | Min..Max (ms \u2193) | vs Go (x \u2191) | Build (ms \u2193) | Stripped (KiB \u2193) | Peak RSS (KiB \u2193) | Checksum |\n")
 	sb.WriteString("|---|---|---|---|---:|---:|---|---:|---:|---:|---:|---|\n")
 
 	for _, b := range rep.Benchmarks {
@@ -42,7 +44,7 @@ func RenderMarkdown(rep *SuiteReport) string {
 			continue
 		}
 		sb.WriteString(fmt.Sprintf("\n### Sub-Benchmarks: `%s` (%s)\n\n", b.ID, b.Title))
-		sb.WriteString("| Subcase |")
+		sb.WriteString("| Subcase | Unit / Goal |")
 		var passComps []CompilerRun
 		for _, c := range b.Compilers {
 			if c.Status == "PASS" {
@@ -50,14 +52,14 @@ func RenderMarkdown(rep *SuiteReport) string {
 				sb.WriteString(fmt.Sprintf(" `%s` |", c.Compiler))
 			}
 		}
-		sb.WriteString("\n|---|")
+		sb.WriteString("\n|---|---|")
 		for range passComps {
 			sb.WriteString("---:|")
 		}
 		sb.WriteString("\n")
 
 		for _, subName := range subNames {
-			sb.WriteString(fmt.Sprintf("| `%s` |", subName))
+			sb.WriteString(fmt.Sprintf("| `%s` | %s |", subName, inferSubcaseGoal(passComps, subName)))
 			for _, c := range passComps {
 				cell := "-"
 				for _, sr := range c.SubResults {
@@ -121,6 +123,95 @@ func formatSubCell(sr SubResult) string {
 		return strings.Join(parts, " ")
 	}
 	return "-"
+}
+
+func inferSubcaseGoal(passComps []CompilerRun, subName string) string {
+	hasQPS := false
+	hasP99 := false
+	hasNS := false
+	hasUS := false
+	hasElapsed := false
+	for _, c := range passComps {
+		for _, sr := range c.SubResults {
+			if sr.Name != subName {
+				continue
+			}
+			if _, ok := sr.Extras["qps"]; ok {
+				hasQPS = true
+				if _, ok2 := sr.Extras["p99_us"]; ok2 {
+					hasP99 = true
+				}
+			} else if sr.NSPerOp > 0 {
+				if sr.NSPerOp >= 1000 {
+					hasUS = true
+				} else {
+					hasNS = true
+				}
+			} else if sr.ElapsedNS > 0 {
+				hasElapsed = true
+			}
+		}
+	}
+	if hasQPS {
+		if hasP99 {
+			return "qps \u2191 (p99 us \u2193)"
+		}
+		return "qps \u2191"
+	}
+	if hasNS && hasUS {
+		return "ns/op or us/op \u2193"
+	}
+	if hasUS {
+		return "us/op \u2193"
+	}
+	if hasNS {
+		return "ns/op \u2193"
+	}
+	if hasElapsed {
+		return "ms \u2193"
+	}
+	return "-"
+}
+
+func bestSubcaseCompiler(passComps []CompilerRun, subName string) string {
+	bestComp := ""
+	bestVal := 0.0
+	higherBetter := false
+	found := false
+	for _, c := range passComps {
+		for _, sr := range c.SubResults {
+			if sr.Name != subName {
+				continue
+			}
+			if rawQPS, ok := sr.Extras["qps"]; ok {
+				v, err := strconv.ParseFloat(strings.TrimSpace(rawQPS), 64)
+				if err != nil || v <= 0 {
+					continue
+				}
+				if !found || v > bestVal {
+					found = true
+					higherBetter = true
+					bestVal = v
+					bestComp = c.Compiler
+				}
+				continue
+			}
+			var v float64
+			if sr.NSPerOp > 0 {
+				v = sr.NSPerOp
+			} else if sr.ElapsedNS > 0 {
+				v = float64(sr.ElapsedNS)
+			} else {
+				continue
+			}
+			if !found || (!higherBetter && v < bestVal) {
+				found = true
+				bestVal = v
+				bestComp = c.Compiler
+			}
+		}
+	}
+	return bestComp
 }
 
 func truncate(s string, maxLen int) string {

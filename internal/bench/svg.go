@@ -93,13 +93,13 @@ func RenderOverviewSpeedupSVG(rep *SuiteReport) string {
 		}
 	}
 
-	sub := fmt.Sprintf("Geometric-mean speedup vs Go (higher is better, 1.00x = Go baseline) | %s/%s | runs=%d",
+	sub := fmt.Sprintf("Geometric-mean speedup vs Go (higher is better \u2191, 1.00x = Go baseline) | %s/%s | runs=%d",
 		rep.GOOS, rep.GOARCH, rep.Runs)
 	if rep.HostCPU != "" {
-		sub = fmt.Sprintf("Geometric-mean speedup vs Go (higher is better) | %s (%s/%s, runs=%d)",
+		sub = fmt.Sprintf("Geometric-mean speedup vs Go (higher is better \u2191, 1.00x = Go baseline) | %s (%s/%s, runs=%d)",
 			rep.HostCPU, rep.GOOS, rep.GOARCH, rep.Runs)
 	}
-	return renderGroupedBarSVG("Overview: Speedup vs Go by Dimension", sub, groups, passingComps, meta, 1.0, "x")
+	return renderGroupedBarSVG("Overview: Speedup vs Go by Dimension", sub, groups, passingComps, meta, 1.0, "x", "Speedup vs Go (x, higher is better \u2191)")
 }
 
 // RenderGoCompilersMatrixSVG renders a head-to-head Go compiler comparison across every benchmark.
@@ -150,8 +150,8 @@ func RenderGoCompilersMatrixSVG(rep *SuiteReport) string {
 		}
 	}
 
-	sub := fmt.Sprintf("Head-to-head Go compilers (higher is better, 1.00x = Go gc) | %s/%s", rep.GOOS, rep.GOARCH)
-	return renderGroupedBarSVG("Go Compilers Matrix: LLGo vs Go vs Marmot vs TinyGo", sub, groups, goComps, meta, 1.0, "x")
+	sub := fmt.Sprintf("Speedup vs Go gc (higher is better \u2191; parenthesized median ms = lower is better \u2193) | %s/%s", rep.GOOS, rep.GOARCH)
+	return renderGroupedBarSVG("Go Compilers Matrix: LLGo vs Go vs Marmot vs TinyGo", sub, groups, goComps, meta, 1.0, "x", "Speedup vs Go (x, higher is better \u2191)")
 }
 
 // RenderConcurrencyCompareSVG spotlights concurrency and network benchmarks across all languages.
@@ -196,8 +196,8 @@ func RenderConcurrencyCompareSVG(rep *SuiteReport) string {
 		}
 	}
 
-	sub := fmt.Sprintf("Concurrency & networking speedup vs Go (channels, goroutines, HTTP) | %s/%s", rep.GOOS, rep.GOARCH)
-	return renderGroupedBarSVG("Concurrency & Network Comparison", sub, groups, concComps, meta, 1.0, "x")
+	sub := fmt.Sprintf("Concurrency & networking speedup vs Go (higher is better \u2191; parenthesized ms = lower is better \u2193) | %s/%s", rep.GOOS, rep.GOARCH)
+	return renderGroupedBarSVG("Concurrency & Network Comparison", sub, groups, concComps, meta, 1.0, "x", "Speedup vs Go (x, higher is better \u2191)")
 }
 
 // RenderFootprintSVG renders a side-by-side footprint chart comparing median stripped binary size,
@@ -274,6 +274,14 @@ func RenderFootprintSVG(rep *SuiteReport) string {
 		return renderEmptySVG("Footprint: Binary Size, Build Time & Wasm", "No passing compiler footprint metrics available.")
 	}
 
+	hasWarm := false
+	for _, r := range rows {
+		if r.warmMS > 0 {
+			hasWarm = true
+			break
+		}
+	}
+
 	width := 980
 	panelCount := 2
 	if hasWasm {
@@ -282,12 +290,12 @@ func RenderFootprintSVG(rep *SuiteReport) string {
 	}
 	rowH := 30
 	headerH := 86
-	footerH := 28
-	height := headerH + len(rows)*rowH + footerH + 24
+	footerH := 38
+	height := headerH + len(rows)*rowH + footerH + 16
 
 	var sb strings.Builder
 	writeSVGHeader(&sb, width, height, "Footprint: Stripped Binary Size, Build Time & Wasm32",
-		fmt.Sprintf("Median footprint across passing benchmarks (lower is better) | %s/%s", rep.GOOS, rep.GOARCH))
+		fmt.Sprintf("Median footprint across passing benchmarks (shorter bar / lower is better \u2193) | %s/%s", rep.GOOS, rep.GOARCH))
 
 	labelW := 155
 	gap := 24
@@ -313,10 +321,14 @@ func RenderFootprintSVG(rep *SuiteReport) string {
 	p0X := labelW
 	p1X := p0X + panelW + gap
 	p2X := p1X + panelW + gap
-	sb.WriteString(fmt.Sprintf(`<text x="%d" y="%d" class="sec-title">Stripped Binary (KiB)</text>`, p0X, headerH-12))
-	sb.WriteString(fmt.Sprintf(`<text x="%d" y="%d" class="sec-title">Median Build Time (ms)</text>`, p1X, headerH-12))
+	buildHeader := "Median Cold Build (ms \u2193)"
+	if hasWarm {
+		buildHeader = "Build: Cold / Warm (ms \u2193)"
+	}
+	sb.WriteString(fmt.Sprintf(`<text x="%d" y="%d" class="sec-title">Stripped Binary (KiB/MiB &#8595;)</text>`, p0X, headerH-12))
+	sb.WriteString(fmt.Sprintf(`<text x="%d" y="%d" class="sec-title">%s</text>`, p1X, headerH-12, xmlEscape(buildHeader)))
 	if hasWasm {
-		sb.WriteString(fmt.Sprintf(`<text x="%d" y="%d" class="sec-title">Wasm32 Raw / Gzip (KiB)</text>`, p2X, headerH-12))
+		sb.WriteString(fmt.Sprintf(`<text x="%d" y="%d" class="sec-title">Wasm32: Raw / Gzip-9 (KiB &#8595;)</text>`, p2X, headerH-12))
 	}
 
 	barMaxW := float64(panelW - 108)
@@ -369,6 +381,14 @@ func RenderFootprintSVG(rep *SuiteReport) string {
 		}
 	}
 
+	footNote := "All panels: shorter bar = lower is better \u2193."
+	if hasWarm {
+		footNote += " Build bar shows cold build; label shows cold / warm cached ms."
+	}
+	if hasWasm {
+		footNote += " Wasm: light bar = raw, dark bar = gzip-9."
+	}
+	sb.WriteString(fmt.Sprintf(`<text x="24" y="%d" class="axis-label">%s</text>`, height-14, xmlEscape(footNote)))
 	sb.WriteString("</svg>\n")
 	return sb.String()
 }
@@ -381,6 +401,7 @@ func renderGroupedBarSVG(
 	meta map[string]CompilerStatus,
 	refLine float64,
 	unit string,
+	axisCaption string,
 ) string {
 	if len(groups) == 0 {
 		return renderEmptySVG(title, "No benchmark data available for this view.")
@@ -399,7 +420,7 @@ func renderGroupedBarSVG(
 	if len(legendComps) > 6 {
 		legendRows = (len(legendComps) + 5) / 6
 	}
-	headerH := 76 + legendRows*22
+	headerH := 82 + legendRows*22
 	bodyH := 0
 	maxVal := refLine
 	for _, g := range groups {
@@ -414,7 +435,7 @@ func renderGroupedBarSVG(
 		maxVal = 1.0
 	}
 	maxVal = niceAxisMax(maxVal)
-	footerH := 34
+	footerH := 50
 	height := headerH + bodyH + footerH
 
 	var sb strings.Builder
@@ -441,11 +462,16 @@ func renderGroupedBarSVG(
 		sb.WriteString(fmt.Sprintf(`<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" class="grid"/>`, gx, plotTop, gx, plotBottom))
 		sb.WriteString(fmt.Sprintf(`<text x="%.1f" y="%d" text-anchor="middle" class="axis-label">%.2g%s</text>`, gx, plotBottom+16, val, unit))
 	}
+	if axisCaption != "" {
+		sb.WriteString(fmt.Sprintf(`<text x="%.1f" y="%d" text-anchor="middle" class="axis-label">%s</text>`,
+			float64(plotX)+float64(plotW)/2.0, plotBottom+34, xmlEscape(axisCaption)))
+	}
 
 	// Reference baseline line (e.g. 1.00x = Go)
 	if refLine > 0 && refLine <= maxVal {
 		rx := float64(plotX) + (refLine/maxVal)*float64(plotW)
 		sb.WriteString(fmt.Sprintf(`<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" class="refline"/>`, rx, plotTop, rx, plotBottom))
+		sb.WriteString(fmt.Sprintf(`<text x="%.1f" y="%d" text-anchor="middle" class="axis-label">1.00x Go</text>`, rx, plotTop-4))
 	}
 
 	curY := headerH

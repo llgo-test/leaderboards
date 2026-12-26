@@ -253,8 +253,13 @@ func TestRenderScorecardAndHTML(t *testing.T) {
 		"```mermaid\nxychart-beta",
 		"**UNAVAILABLE**",
 		"<details>",
+		"Metrics & Units Guide",
+		"Speedup vs Go (x \u2191)",
+		"Median Time (ms \u2193)",
+		"Peak RSS (\u2193)",
+		"Unit / Goal",
+		"Wasm Gzip (-9) (\u2193)",
 		"Hardware ISA Audit Matrix",
-		"Wasm Gzip (-9)",
 	} {
 		if !strings.Contains(sc, want) {
 			t.Fatalf("SCORECARD.md missing expected section %q", want)
@@ -272,6 +277,9 @@ func TestRenderScorecardAndHTML(t *testing.T) {
 		"Sub-Benchmark Inspector",
 		"Load latest.json",
 		"Hardware ISA Verification Audit",
+		"Metrics and Units Guide",
+		"Peak RSS (&darr;)",
+		"Build Cold/Warm (ms &darr;)",
 	} {
 		if !strings.Contains(htmlDoc, want) {
 			t.Fatalf("HTML dashboard missing expected element %q", want)
