@@ -1,0 +1,206 @@
+namespace thinmatmul_ai
+
+priv const FNV_OFFSET: u64 = 14695981039346656037
+priv const FNV_PRIME: u64 = 1099511628211
+
+@inline(always)
+priv fn axpy_f32(mut dst: [f32], src: [f32], scale: f32) requires dst.len() == src.len() {
+    for j in 0..dst.len() {
+        dst[j] += scale * src[j]
+    }
+}
+
+@inline(never)
+priv fn gemm_f32(mut c: Vec<f32>, a: [f32], b: [f32], m: u64, k: u64, n: u64)
+    requires c.len() >= m * n && a.len() >= m * k && b.len() >= k * n
+{
+    for i in 0..m {
+        let c_row = c.slice_mut(i * n, (i + 1) * n)
+        for elem in mut c_row {
+            elem = 0.0
+        }
+        let a_row = a[(i * k)..((i + 1) * k)]
+        for kk in 0..k {
+            let aik = a_row[kk]
+            let b_row = b[(kk * n)..((kk + 1) * n)]
+            axpy_f32(mut c_row, b_row, aik)
+        }
+    }
+}
+
+@inline(never)
+priv fn relu2_gate_f32(mut dst: [f32], src: [f32]) {
+    let n = std.num.min(dst.len(), src.len())
+    for i in 0..n {
+        let x = src[i]
+        dst[i] = if x > 0.0 { x * x } else { 0.0 }
+    }
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn softmax_rows_f32(mut dst: [f32], src: [f32], rows: u64, cols: u64)
+    requires cols > 0 && dst.len() >= rows * cols && src.len() >= rows * cols
+{
+    for r in 0..rows {
+        let off = r * cols
+        let max_v = src[off]
+        for col in 1..cols {
+            let v = src[off + col]
+            if v > max_v {
+                max_v = v
+            }
+        }
+        let sum: f32 = 0.0
+        for col in 0..cols {
+            let e = std.f32.exp(src[off + col] - max_v)
+            dst[off + col] = e
+            sum += e
+        }
+        let inv: f32 = 1.0 / sum
+        for col in 0..cols {
+            dst[off + col] *= inv
+        }
+    }
+}
+
+priv fn row_expectation_q100(row: [f32]) -> i64 {
+    let dot: f64 = 0.0
+    for col in 0..row.len() {
+        dot += row[col].to_f64() * (col + 1).to_f64()
+    }
+    std.f64.round(dot * 100.0).to_i64()
+}
+
+@overflow(wrap)
+priv fn fnv_mix_i64(h: u64, q: i64) -> u64 {
+    (h ^ q.to_u64()) * FNV_PRIME
+}
+
+@overflow(wrap)
+priv fn hash_scaled_f32(xs: [f32], scale: f32) -> u64 {
+    let h: u64 = FNV_OFFSET
+    for v in xs {
+        let q = (v * scale).to_i64()
+        h = (h ^ q.to_u64()) * FNV_PRIME
+    }
+    h
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let m: u64 = 256
+    let k: u64 = 512
+    let n: u64 = 64
+    let gemm_iters: u64 = 16
+    let gate_n: u64 = 65536
+    let gate_iters: u64 = 1000
+    let sm_rows: u64 = 1024
+    let sm_cols: u64 = 256
+    let sm_iters: u64 = 20
+
+    let quick = (std.sys.Env.var("BENCH_QUICK") ?? "") == "1"
+    if (std.sys.Env.arg(0) ?? "") == "quick" {
+        quick = true
+    }
+    if quick {
+        m = 128
+        k = 256
+        n = 32
+        gemm_iters = 8
+        gate_n = 16384
+        gate_iters = 250
+        sm_rows = 256
+        sm_cols = 128
+        sm_iters = 10
+    }
+
+    // 1. Thin FP32 GEMM (exact dyadic rationals => bit-exact IEEE-754)
+    let a = Vec.filled((m + 8) * k, 0.0f32)
+    let b = Vec.filled(k * n, 0.0f32)
+    let c = Vec.filled(m * n, 0.0f32)
+    for r in 0..(m + 8) {
+        for kk in 0..k {
+            let iv = ((r * 7 + kk * 13) & 15).to_i32() - 8
+            a[r * k + kk] = iv.to_f32() * 0.125
+        }
+    }
+    for kk in 0..k {
+        for j in 0..n {
+            let iv = ((kk * 11 + j * 5) & 15).to_i32() - 8
+            b[kk * n + j] = iv.to_f32() * 0.125
+        }
+    }
+
+    let t0 = std.perf.now_ns()
+    let iter_hash: u64 = FNV_OFFSET
+    for it in 0..gemm_iters {
+        let off = it & 7
+        gemm_f32(mut c, a[(off * k)..((off + m) * k)], b, m, k, n)
+        let q = (c[(it * 97) % (m * n)] * 64.0).to_i64()
+        iter_hash = fnv_mix_i64(iter_hash, q)
+    }
+    let t1 = std.perf.now_ns()
+    let d_gemm = if t1 >= t0 { t1 - t0 } else { 0 }
+    let c_gemm = hash_scaled_f32(c, 64.0) ^ iter_hash
+    let gemm_ops = 2 * m * k * n * gemm_iters
+    let h_gemm = std.text.fmt_hex_u64(c_gemm, 16)
+    std.sys.Stdio.write_out("RESULT gemm_f32 checksum=$h_gemm ops=$gemm_ops elapsed_ns=$d_gemm\n")?
+
+    // 2. Squared ReLU gate: max(0, x)^2
+    let gx = Vec.filled(gate_n + 16, 0.0f32)
+    let gy = Vec.filled(gate_n, 0.0f32)
+    for i in 0..(gate_n + 16) {
+        let iv = ((i * 19 + 5) & 31).to_i32() - 16
+        gx[i] = iv.to_f32() * 0.25
+    }
+    let t2 = std.perf.now_ns()
+    iter_hash = FNV_OFFSET
+    for it in 0..gate_iters {
+        let off = it & 7
+        let gym = gy.view_of_mut()
+        relu2_gate_f32(mut gym, gx[off..(off + gate_n)])
+        let q = (gy[(it * 131) % gate_n] * 16.0).to_i64()
+        iter_hash = fnv_mix_i64(iter_hash, q)
+    }
+    let t3 = std.perf.now_ns()
+    let d_relu = if t3 >= t2 { t3 - t2 } else { 0 }
+    let c_relu = hash_scaled_f32(gy, 16.0) ^ iter_hash
+    let relu_ops = gate_iters * gate_n
+    let h_relu = std.text.fmt_hex_u64(c_relu, 16)
+    std.sys.Stdio.write_out("RESULT relu2_gate checksum=$h_relu ops=$relu_ops elapsed_ns=$d_relu\n")?
+
+    // 3. Numerically stable row-wise Softmax
+    let sx = Vec.filled((sm_rows + 8) * sm_cols, 0.0f32)
+    let sy = Vec.filled(sm_rows * sm_cols, 0.0f32)
+    for r in 0..(sm_rows + 8) {
+        for col in 0..sm_cols {
+            let iv = ((r * 17 + col * 13 + 3) & 31).to_i32() - 16
+            sx[r * sm_cols + col] = iv.to_f32() * 0.25
+        }
+    }
+    let t4 = std.perf.now_ns()
+    iter_hash = FNV_OFFSET
+    for it in 0..sm_iters {
+        let off = it & 7
+        let sym = sy.view_of_mut()
+        softmax_rows_f32(mut sym, sx[(off * sm_cols)..((off + sm_rows) * sm_cols)], sm_rows, sm_cols)
+        let r = (it * 7) % sm_rows
+        let q = row_expectation_q100(sy[(r * sm_cols)..((r + 1) * sm_cols)])
+        iter_hash = fnv_mix_i64(iter_hash, q)
+    }
+    let t5 = std.perf.now_ns()
+    let d_soft = if t5 >= t4 { t5 - t4 } else { 0 }
+    let c_soft: u64 = FNV_OFFSET
+    for r in 0..sm_rows {
+        let q = row_expectation_q100(sy[(r * sm_cols)..((r + 1) * sm_cols)])
+        c_soft = fnv_mix_i64(c_soft, q)
+    }
+    c_soft ^= iter_hash
+    let soft_ops = sm_iters * sm_rows * sm_cols
+    let h_soft = std.text.fmt_hex_u64(c_soft, 16)
+    std.sys.Stdio.write_out("RESULT softmax_rows checksum=$h_soft ops=$soft_ops elapsed_ns=$d_soft\n")?
+
+    let combined = c_gemm ^ c_relu ^ c_soft
+    let h_comb = std.text.fmt_hex_u64(combined, 16)
+    std.sys.Stdio.write_out("CHECKSUM $h_comb\n")?
+}

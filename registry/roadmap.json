@@ -7,21 +7,21 @@
       "items": [
         {
           "id": "foundation-registry",
-          "title": "Single-source registry/boards.json, registry/roadmap.json, and registry/isa-rules.json with Zero-Hack policy",
+          "title": "Single-source registry/boards.json, registry/compilers.json, registry/roadmap.json, and registry/isa-rules.json with Zero-Hack policy",
           "done": true,
-          "notes": "Schema v1 with T1/T2 external boards, REF suites, archived exclusions, and arm64/amd64 ISA rules."
+          "notes": "Schema v1 with T1/T2 external boards, 16-competitor extensible compiler registry, REF suites, and arm64/amd64 ISA rules."
         },
         {
           "id": "foundation-lbctl",
-          "title": "Pure-Go cmd/lbctl (validate, sync-readme --check, monitor) with firewall scanner and unit tests",
+          "title": "Pure-Go cmd/lbctl (validate, sync-readme --check, monitor, pr-status --watch) with firewall scanner and unit tests",
           "done": true,
-          "notes": "Zero Python files; compiles with both go and llgo."
+          "notes": "Zero Python files; compiles with both go and llgo; includes live PR CI & Tracking Issue drift dashboard."
         },
         {
           "id": "foundation-benchrun-isa",
-          "title": "Pure-Go cmd/benchrun (checksum gate, interleaved timing, RSS, binary size) and cmd/isa-audit (objdump ISA matrix)",
+          "title": "Pure-Go cmd/benchrun (extensible multi-compiler, Wasm32, SVG/Mermaid SCORECARD & HTML5 dashboard) and cmd/isa-audit",
           "done": true,
-          "notes": "Supports go, llgo, clang, clang++, rustc, zig with exact output verification."
+          "notes": "Registry-driven across go, llgo, llgo-o3, marmot, tinygo, clang, clang++, rustc, zig, blood, taut with exact checksum parity."
         },
         {
           "id": "foundation-ci",
@@ -85,33 +85,39 @@
       "items": [
         {
           "id": "dim1-nbody",
-          "title": "nbody (Go + LLGo + C): FP64 solar system orbital simulation",
+          "title": "nbody (Go + LLGo + Marmot + C + C++ + Rust + Zig + Blood + Taut): FP64 solar system orbital simulation",
           "done": true,
-          "notes": "Strict IEEE-754 checksum parity verified across go, llgo, and clang."
+          "notes": "Strict IEEE-754 checksum parity verified across Go compilers and 6 peer native languages."
         },
         {
           "id": "dim1-spectralnorm",
-          "title": "spectralnorm (Go + LLGo + C): dense matrix-vector eigenvalue iteration",
+          "title": "spectralnorm (Go + LLGo + Marmot + C + C++ + Rust + Zig + Blood + Taut): dense matrix-vector eigenvalue iteration",
           "done": true,
-          "notes": "Exercises nested FP64 loops, math.Sqrt, and bounds-check elimination."
+          "notes": "Exercises nested FP64 loops, math.Sqrt, and bounds-check elimination across all peer compilers."
         },
         {
           "id": "dim1-binarytrees",
-          "title": "binarytrees (Go + LLGo + C): balanced binary tree allocation and GC stress",
+          "title": "binarytrees (Go + LLGo + Marmot + C + C++ + Rust + Zig): balanced binary tree allocation and GC stress",
           "done": true,
-          "notes": "Tracks wall time and peak RSS across GC vs manual allocator."
+          "notes": "Tracks wall time and peak RSS across GC vs ownership/manual allocators."
         },
         {
           "id": "dim1-json-gzip",
-          "title": "json_gzip (Go + LLGo): stdlib encoding/json + compress/gzip round-trip",
+          "title": "json_gzip (Go + LLGo + Marmot): stdlib encoding/json + compress/gzip round-trip",
           "done": true,
           "notes": "Measures real-world serialization, compression, and slice throughput."
         },
         {
+          "id": "dim1-sieve-sort-map",
+          "title": "sieve_sort_map (Go + LLGo + Marmot + C + C++ + Rust + Zig + Blood + Taut): prime sieve, stdlib sort, native hash map",
+          "done": true,
+          "notes": "Mirrors taut-arena#1 / kovalang / blood-benchmarks core algorithms with exact checksum parity."
+        },
+        {
           "id": "dim1-extended",
-          "title": "Extended compute kernels: fannkuch-redux, mandelbrot, regex-redux, sort-int-struct (Go + C + Rust + Zig)",
+          "title": "Extended compute kernels: fannkuch-redux, mandelbrot, regex-redux, zero-copy JSON (Go + C + Rust + Zig + Blood + Taut)",
           "done": false,
-          "notes": "Planned expansion after initial baseline publication."
+          "notes": "Planned expansion after initial multi-language scorecard publication."
         }
       ]
     },
@@ -121,9 +127,9 @@
       "items": [
         {
           "id": "dim2-call-dispatch",
-          "title": "call_dispatch (Go + LLGo + C): direct, func_ptr, non-escaping & escaping closures, mono & mega interfaces, reflect.Value.Call",
+          "title": "call_dispatch (Go + LLGo + Marmot + C + C++ + Rust + Zig): direct, func_ptr, closures, mono/mega interfaces/traits, reflect",
           "done": true,
-          "notes": "Isolates per-call ns/op with anti-DCE sinks and exact step checksums."
+          "notes": "Isolates per-call ns/op with anti-DCE sinks and exact step checksums across 7 compilers."
         },
         {
           "id": "dim2-reflect-makefunc",
@@ -139,9 +145,9 @@
       "items": [
         {
           "id": "dim3-cffi-overhead",
-          "title": "cffi_overhead (shared C lib + Go cgo + LLGo direct //go:linkname C.* + C baseline): noop, 6-scalar, struct/slice pointer, C->Go callback reentry",
+          "title": "cffi_overhead (Go cgo + LLGo C.* + Marmot + C + C++ + Rust + Zig): noop, 6-scalar, struct/slice ptr, C->Go callback reentry",
           "done": true,
-          "notes": "Compares Go cgo trampoline cost directly against LLGo native C ABI and clang."
+          "notes": "Compares Go cgo trampoline cost directly against LLGo native C ABI, C/C++, Rust extern C, and Zig."
         },
         {
           "id": "dim3-batch-crossover",
@@ -157,39 +163,75 @@
       "items": [
         {
           "id": "dim4-chan-pingpong",
-          "title": "chan_pingpong (Go + LLGo): unbuffered/buffered channel ping-pong (GOMAXPROCS=1 and N), goroutine fan-out, mutex/atomic contention",
+          "title": "chan_pingpong (Go + LLGo + Marmot + C++ + Rust + Zig): unbuffered/buffered channel ping-pong, goroutine/thread fan-out, mutex/atomic contention",
           "done": true,
-          "notes": "Measures coroutine park/wake latency, spawn/join cost, and lock contention."
+          "notes": "Contrasts Go/LLGo M:N goroutines & channels directly against OS threads in C++, Rust, and Zig."
         },
         {
           "id": "dim4-http-server",
-          "title": "http_server (Go + LLGo): loopback net/http plaintext + JSON server with built-in Keep-Alive load generator (QPS, p50, p99)",
+          "title": "http_server (Go + LLGo + C++ + Rust): loopback HTTP/1.1 plaintext + JSON server with built-in Keep-Alive loadgen (QPS, p50, p99)",
           "done": true,
-          "notes": "Zero external dependencies; supports standalone --serve mode for wrk/oha."
+          "notes": "Zero external dependencies; compares net/http against stdlib POSIX/TCP C++ & Rust servers."
+        },
+        {
+          "id": "dim4-sharded-kv",
+          "title": "sharded_kv (Go + LLGo + Marmot + C++ + Rust + Zig): 64-shard concurrent KV store under 8-worker skewed read/write/delete load",
+          "done": true,
+          "notes": "Mirrors taut-arena#1 / PRPL W4 concurrent systems workload with commutative deterministic checksum."
         }
       ]
     },
     {
       "id": "dim5-isa",
-      "title": "7. Arena Dimension 5: Hardware ISA & Extended Instructions (arena/isa/)",
+      "title": "7. Arena Dimension 5: Hardware ISA, SIMD & AI Kernels (arena/isa/)",
       "items": [
         {
           "id": "dim5-simd-autovec",
-          "title": "simd_autovec (Go + LLGo + C): pure-scalar dot_f64, dot_f32, saxpy_f32, sum_i32, ascii_upper audited by cmd/isa-audit",
+          "title": "simd_autovec (Go + LLGo + Marmot + C + C++ + Rust + Zig): scalar dot_f64/dot_f32/saxpy_f32/sum_i32/ascii_upper audited by cmd/isa-audit",
           "done": true,
           "notes": "Verifies automatic NEON (arm64) and AVX2/SSE (amd64) vector emission without intrinsics."
         },
         {
           "id": "dim5-hw-crypto-bits",
-          "title": "hw_crypto_bits (Go + LLGo + C): math.FMA, math/bits, hash/crc32 Castagnoli, crypto/sha256, crypto/aes GCM audited by cmd/isa-audit",
+          "title": "hw_crypto_bits (Go + LLGo + Marmot + C + C++ + Rust + Zig): FMA, bitops, CRC32C, SHA-256, AES-GCM audited by cmd/isa-audit",
           "done": true,
           "notes": "Machine-checks FMA, CNT/POPCNT, CRC32, SHA256, and AES hardware instructions via objdump."
+        },
+        {
+          "id": "dim5-thinmatmul-ai",
+          "title": "thinmatmul_ai (Go + LLGo + Marmot + C + C++ + Rust + Zig + Blood + Taut): strict IEEE-754 F32 thin GEMM, ReLU^2, row softmax",
+          "done": true,
+          "notes": "Mirrors taut-arena#1 Case 5 AI/SIMD numeric operators across Go compilers and systems languages."
         },
         {
           "id": "dim5-explicit-simd",
           "title": "Explicit SIMD track: Go GOEXPERIMENT=simd (simd/archsimd) vs NEON/AVX2 C, Rust, Zig",
           "done": false,
           "notes": "Planned expansion tracking explicit portable SIMD vector codegen."
+        }
+      ]
+    },
+    {
+      "id": "dim6-toolchain-wasm",
+      "title": "8. Arena Dimensions 6 & 7: Toolchain Footprint, Cold-Start CLI & Wasm32 (arena/toolchain/, arena/wasm/)",
+      "items": [
+        {
+          "id": "dim6-minimal-cli",
+          "title": "minimal_cli (Go + LLGo + Marmot + C + C++ + Rust + Zig + Blood + Taut): stripped native binary size, build latency, and cold-start CLI",
+          "done": true,
+          "notes": "Mirrors taut-arena#1 Cases 2 & 3 across Go compilers and native systems/verified languages."
+        },
+        {
+          "id": "dim7-wasm-kernel",
+          "title": "wasm_kernel (Go + LLGo + Marmot + Zig + Rust + Taut): freestanding Wasm32 raw/gzip size and WASI runtime speed",
+          "done": true,
+          "notes": "Mirrors taut-arena#1 Case 4 with gzip-9 sizing and wasmtime/node WASI checksum verification."
+        },
+        {
+          "id": "dim6-incremental-swarm",
+          "title": "Large-repo incremental check/build & multi-worktree K=1..16 cache scaling harness",
+          "done": false,
+          "notes": "Mirrors taut-arena#1 Cases 1 & 2 for large Go modules across go, llgo, and marmot."
         }
       ]
     }

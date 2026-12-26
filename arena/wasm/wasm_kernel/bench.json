@@ -1,0 +1,13 @@
+{
+  "id": "wasm_kernel",
+  "dimension": "wasm",
+  "title": "Wasm32 Compute Kernel (Sieve, Record Filter & FNV-1a)",
+  "description": "Self-contained WASI compute kernel combining prime sieve, structured record filtering, bucket aggregation, and FNV-1a hashing to measure Wasm32 raw/gzip footprint and execution speed.",
+  "wasm": true,
+  "go_dir": ".",
+  "zig_src": "zig/main.zig",
+  "rust_src": "rust/wasm_kernel.rs",
+  "taut_src": "taut/wasm_kernel.taut",
+  "args": ["200000"],
+  "quick_args": ["40000"]
+}

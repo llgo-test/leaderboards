@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/xgo-dev/llgo-leaderboards/internal/registry"
 )
@@ -23,6 +27,8 @@ func main() {
 		os.Exit(runSyncReadme(args))
 	case "monitor":
 		os.Exit(runMonitor(args))
+	case "pr-status":
+		os.Exit(runPRStatus(args))
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -33,10 +39,11 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintf(os.Stderr, "usage: lbctl <validate|sync-readme|monitor> [flags]\n")
+	fmt.Fprintf(os.Stderr, "usage: lbctl <validate|sync-readme|monitor|pr-status> [flags]\n")
 	fmt.Fprintf(os.Stderr, "  validate     [--root .]\n")
 	fmt.Fprintf(os.Stderr, "  sync-readme  [--root .] [--check]\n")
 	fmt.Fprintf(os.Stderr, "  monitor      [--root .] [--json-out path] [--fail-on-action-needed]\n")
+	fmt.Fprintf(os.Stderr, "  pr-status    [--repo xgo-dev/llgo] [--issue 3465] [--markdown] [--json] [--out path] [--watch 5m]\n")
 }
 
 func runValidate(args []string) int {
@@ -123,4 +130,76 @@ func runMonitor(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+func runPRStatus(args []string) int {
+	fs := flag.NewFlagSet("pr-status", flag.ExitOnError)
+	repo := fs.String("repo", "xgo-dev/llgo", "GitHub repository in owner/name form")
+	base := fs.String("base", "", "optional base branch filter (e.g. dev)")
+	issue := fs.Int("issue", 3465, "tracking issue number to audit for merged PR reflection (0 disables)")
+	openLimit := fs.Int("limit", 50, "maximum number of open PRs to fetch")
+	mergedLimit := fs.Int("merged-limit", 20, "number of recently merged PRs to check against tracking issue")
+	asMarkdown := fs.Bool("markdown", false, "render output as GitHub-flavored Markdown")
+	asJSON := fs.Bool("json", false, "render output as structured JSON")
+	outPath := fs.String("out", "", "optional file path to write rendered output")
+	watch := fs.Duration("watch", 0, "optional polling interval (e.g. 5m) for periodic refresh")
+	_ = fs.Parse(args)
+
+	opts := registry.PRStatusOptions{
+		Repo:        *repo,
+		BaseBranch:  *base,
+		IssueNumber: *issue,
+		OpenLimit:   *openLimit,
+		MergedLimit: *mergedLimit,
+	}
+
+	runOnce := func() int {
+		rep, err := registry.FetchPRStatus(opts)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "lbctl pr-status: error: %v\n", err)
+			return 1
+		}
+		var output string
+		switch {
+		case *asJSON:
+			encoded, err := json.MarshalIndent(rep, "", "  ")
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "lbctl pr-status: encode JSON: %v\n", err)
+				return 1
+			}
+			output = string(encoded) + "\n"
+		case *asMarkdown:
+			output = registry.RenderPRStatusMarkdown(rep)
+		default:
+			output = registry.RenderPRStatusText(rep)
+		}
+		if *outPath != "" {
+			if err := os.WriteFile(*outPath, []byte(output), 0o644); err != nil {
+				fmt.Fprintf(os.Stderr, "lbctl pr-status: write %s: %v\n", *outPath, err)
+				return 1
+			}
+		}
+		fmt.Print(output)
+		return 0
+	}
+
+	code := runOnce()
+	if *watch <= 0 {
+		return code
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ticker := time.NewTicker(*watch)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return 0
+		case <-ticker.C:
+			fmt.Println()
+			_ = runOnce()
+		}
+	}
 }

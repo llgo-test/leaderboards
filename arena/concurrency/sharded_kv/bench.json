@@ -1,0 +1,13 @@
+{
+  "id": "sharded_kv",
+  "dimension": "concurrency",
+  "title": "64-Shard Concurrent Key-Value Store",
+  "description": "Multi-core 64-shard concurrent hash table driven by 8 workers executing 70% Get / 20% Put / 10% Delete-or-Increment across skewed keys with order-independent checksum verification.",
+  "go_dir": ".",
+  "cpp_sources": ["cpp/main.cpp"],
+  "cpp_flags": ["-pthread"],
+  "rust_src": "rust/main.rs",
+  "zig_src": "zig/main.zig",
+  "args": ["400000", "8"],
+  "quick_args": ["40000", "8"]
+}

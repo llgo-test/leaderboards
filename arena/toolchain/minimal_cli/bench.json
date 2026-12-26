@@ -1,0 +1,18 @@
+{
+  "id": "minimal_cli",
+  "dimension": "toolchain",
+  "title": "Minimal CLI Binary Size, Build Speed & Cold-Start",
+  "description": "Tiny CLI tool parsing N from argv and running a deterministic FNV-1a checksum loop to measure build speed, stripped binary size, and cold-start process latency.",
+  "go_dir": ".",
+  "c_sources": ["c/main.c"],
+  "cpp_sources": ["cpp/main.cpp"],
+  "rust_src": "rust/main.rs",
+  "zig_src": "zig/main.zig",
+  "blood_src": "blood/main.blood",
+  "taut_src": "taut/minimal_cli.taut",
+  "sources": {
+    "blood": "blood/main.blood"
+  },
+  "args": ["10000"],
+  "quick_args": ["1000"]
+}

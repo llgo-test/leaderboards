@@ -4,5 +4,8 @@
   "title": "Pure-Scalar SIMD Auto-Vectorization",
   "description": "Pure-scalar idiomatic loops (dot_f64, dot_f32, saxpy_f32, sum_i32, ascii_upper) audited by cmd/isa-audit for NEON/AVX2 emission.",
   "go_dir": ".",
-  "c_sources": ["c/main.c"]
+  "c_sources": ["c/main.c"],
+  "cpp_sources": ["cpp/main.cpp"],
+  "rust_src": "rust/main.rs",
+  "zig_src": "zig/main.zig"
 }

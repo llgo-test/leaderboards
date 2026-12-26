@@ -1,0 +1,19 @@
+{
+  "id": "thinmatmul_ai",
+  "dimension": "isa",
+  "title": "AI/SIMD ThinMatmul FP32 GEMM, Squared ReLU & Softmax",
+  "description": "microGPT/AI numeric kernels (rectangular FP32 GEMM, ReLU^2 gate, numerically stable row Softmax) under strict IEEE-754 with deterministic quantized-IEEE checksum parity.",
+  "go_dir": ".",
+  "c_sources": ["c/main.c"],
+  "c_flags": ["-lm"],
+  "cpp_sources": ["cpp/main.cpp"],
+  "cpp_flags": ["-lm"],
+  "rust_src": "rust/main.rs",
+  "zig_src": "zig/main.zig",
+  "blood_src": "blood/main.blood",
+  "taut_src": "taut/main.taut",
+  "sources": {
+    "blood": "blood/main.blood",
+    "taut": "taut/main.taut"
+  }
+}

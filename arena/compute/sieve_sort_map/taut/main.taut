@@ -1,0 +1,205 @@
+import std.os.io as io
+import std.os.env as env
+import std.os.args as args
+import std.time as time
+import std.text as text
+import std.collections as collections
+
+const FNV_PRIME UInt64 = 1099511628211
+const LCG_MUL UInt64 = 6364136223846793005
+const LCG_INC UInt64 = 1442695040888963407
+
+fn fnv_offset() UInt64 {
+    let hi UInt64 = 0xcbf29ce4
+    let lo UInt64 = 0x84222325
+    wrapping {
+        (hi << 32) | lo
+    }
+}
+
+fn golden_mul() UInt64 {
+    let hi UInt64 = 0x9e3779b9
+    let lo UInt64 = 0x7f4a7c15
+    wrapping {
+        (hi << 32) | lo
+    }
+}
+
+fn mix_key(i UInt64) UInt64 {
+    let gm = golden_mul()
+    wrapping {
+        let x = (i + 1) * gm
+        x ^ (x >> 32)
+    }
+}
+
+fn hex_digit(n UInt64) Text {
+    match n {
+        0 => "0"
+        1 => "1"
+        2 => "2"
+        3 => "3"
+        4 => "4"
+        5 => "5"
+        6 => "6"
+        7 => "7"
+        8 => "8"
+        9 => "9"
+        10 => "a"
+        11 => "b"
+        12 => "c"
+        13 => "d"
+        14 => "e"
+        _ => "f"
+    }
+}
+
+fn fmt_hex16(v UInt64) Text {
+    var out = ""
+    var shift UInt64 = 60
+    var i = 0
+    while i < 16 {
+        let nib = (v >> shift) & 15
+        out = out ++ hex_digit(nib)
+        if shift >= 4 {
+            shift = shift - 4
+        }
+        i = i + 1
+    }
+    out
+}
+
+fn run_sieve(n Int) UInt64 {
+    var is_comp List[UInt8] = []
+    var k = 0
+    while k <= n {
+        is_comp.push(0)
+        k = k + 1
+    }
+    is_comp[0] = 1
+    is_comp[1] = 1
+    var p = 2
+    while p * p <= n {
+        if is_comp[p] == 0 {
+            var m = p * p
+            while m <= n {
+                is_comp[m] = 1
+                m = m + p
+            }
+        }
+        p = p + 1
+    }
+    var count UInt64 = 0
+    var h UInt64 = fnv_offset()
+    var i = 2
+    while i <= n {
+        if is_comp[i] == 0 {
+            wrapping {
+                count = count + 1
+                h = (h ^ (i.as!(UInt64))) * FNV_PRIME
+            }
+        }
+        i = i + 1
+    }
+    wrapping {
+        h ^ (count << 32)
+    }
+}
+
+fn run_hashmap_lookup(num_keys Int where self > 0, num_lookups Int where self > 0) UInt64 {
+    var m = collections.Map[UInt64, UInt64].with_capacity(num_keys)
+    var i = 0
+    while i < num_keys {
+        let k = mix_key(i.as!(UInt64))
+        m.set(k, k ^ 0x517cc1b727220a95)
+        i = i + 1
+    }
+    var rng UInt64 = 0x123456789abcdef0
+    var acc UInt64 = fnv_offset()
+    var hits UInt64 = 0
+    let span UInt64 = (num_keys.as!(UInt64)) * 2
+    if span == 0 {
+        return 0
+    }
+    var q = 0
+    while q < num_lookups {
+        wrapping {
+            rng = rng * LCG_MUL + LCG_INC
+            let q_idx = rng % span
+            let qk = mix_key(q_idx)
+            match m.get(qk) {
+                Some(val) => {
+                    acc = (acc ^ val) * FNV_PRIME + 1
+                    hits = hits + 1
+                }
+                None => {
+                    acc = (acc ^ qk) * FNV_PRIME
+                }
+            }
+        }
+        q = q + 1
+    }
+    wrapping {
+        acc ^ (hits << 32)
+    }
+}
+
+fn main() {
+    var sieve_n = 4000000
+    var sort_n = 500000
+    var map_keys = 100000
+    var map_lookups = 1000000
+    var quick = false
+    if let Some(q) = env.Env.get("BENCH_QUICK") {
+        if q == "1" {
+            quick = true
+        }
+    }
+    let cli = args.program_args()
+    if len(cli) > 0 && cli[0] == "quick" {
+        quick = true
+    }
+    if quick {
+        sieve_n = 500000
+        sort_n = 100000
+        map_keys = 20000
+        map_lookups = 200000
+    }
+
+    let t0 = time.monotonic_ns()
+    let c_sieve = run_sieve(sieve_n)
+    let d_sieve = time.monotonic_ns() - t0
+    io.println("RESULT sieve checksum=" ++ fmt_hex16(c_sieve) ++ " ops=" ++ text.from_int(sieve_n) ++ " elapsed_ns=" ++ text.from_int(d_sieve))
+
+    var arr List[Int] = []
+    var rng UInt64 = golden_mul()
+    var i = 0
+    while i < sort_n {
+        wrapping {
+            rng = rng * LCG_MUL + LCG_INC
+            let bits = rng ^ (rng >> 33)
+            arr.push(bits.as!(Int))
+        }
+        i = i + 1
+    }
+    let t1 = time.monotonic_ns()
+    collections.sort(arr)
+    let d_sort = time.monotonic_ns() - t1
+    var c_sort UInt64 = fnv_offset()
+    var j = 0
+    while j < sort_n {
+        wrapping {
+            c_sort = (c_sort ^ (arr[j].as!(UInt64))) * FNV_PRIME
+        }
+        j = j + 1
+    }
+    io.println("RESULT sort_i64 checksum=" ++ fmt_hex16(c_sort) ++ " ops=" ++ text.from_int(sort_n) ++ " elapsed_ns=" ++ text.from_int(d_sort))
+
+    let t2 = time.monotonic_ns()
+    let c_map = run_hashmap_lookup(map_keys, map_lookups)
+    let d_map = time.monotonic_ns() - t2
+    io.println("RESULT hashmap_lookup checksum=" ++ fmt_hex16(c_map) ++ " ops=" ++ text.from_int(map_keys + map_lookups) ++ " elapsed_ns=" ++ text.from_int(d_map))
+
+    let combined = c_sieve ^ c_sort ^ c_map
+    io.println("CHECKSUM " ++ fmt_hex16(combined))
+}

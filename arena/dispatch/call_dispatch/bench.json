@@ -4,5 +4,8 @@
   "title": "Callable Dispatch Overhead",
   "description": "Measures direct, indirect func ptr, non-escaping/escaping closure, mono/mega interface, and reflect.Value.Call dispatch overhead.",
   "go_dir": ".",
-  "c_sources": ["c/main.c"]
+  "c_sources": ["c/main.c"],
+  "cpp_sources": ["cpp/main.cpp"],
+  "rust_src": "rust/main.rs",
+  "zig_src": "zig/main.zig"
 }

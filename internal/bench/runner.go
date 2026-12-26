@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/xgo-dev/llgo-leaderboards/internal/registry"
 )
 
 // DiscoverSpecs scans arena/ under root for bench.json files.
@@ -70,44 +72,6 @@ func DiscoverSpecs(root, filter string) ([]Spec, error) {
 	return filtered, nil
 }
 
-// DetectCompilers returns the subset of supported compilers available on PATH.
-func DetectCompilers(llgoBin string) []string {
-	var found []string
-	if _, err := exec.LookPath("go"); err == nil {
-		found = append(found, "go")
-	}
-	if resolveLLGo(llgoBin) != "" {
-		found = append(found, "llgo")
-	}
-	for _, c := range []string{"clang", "clang++", "rustc", "zig"} {
-		if _, err := exec.LookPath(c); err == nil {
-			found = append(found, c)
-		}
-	}
-	return found
-}
-
-func resolveLLGo(llgoBin string) string {
-	if llgoBin != "" {
-		if info, err := os.Stat(llgoBin); err == nil && !info.IsDir() {
-			return llgoBin
-		}
-		if p, err := exec.LookPath(llgoBin); err == nil {
-			return p
-		}
-		return ""
-	}
-	if env := os.Getenv("LLGO_BIN"); env != "" {
-		if info, err := os.Stat(env); err == nil && !info.IsDir() {
-			return env
-		}
-	}
-	if p, err := exec.LookPath("llgo"); err == nil {
-		return p
-	}
-	return ""
-}
-
 // RunSuite executes all selected benchmarks across the configured compilers.
 func RunSuite(cfg Config) (*SuiteReport, error) {
 	if cfg.Runs <= 0 {
@@ -124,9 +88,22 @@ func RunSuite(cfg Config) (*SuiteReport, error) {
 		return nil, fmt.Errorf("no benchmarks matched filter %q under %s/arena", cfg.Arena, cfg.Root)
 	}
 
+	defs := loadCompilerDefs(cfg.Root, cfg.CompilersFile)
+	resolvedAll := resolveAllCompilers(defs, cfg.LLGoBin)
+	resolvedByID := make(map[string]resolvedCompiler, len(resolvedAll))
+	compilerStatuses := make([]CompilerStatus, 0, len(resolvedAll))
+	for _, r := range resolvedAll {
+		resolvedByID[r.Def.ID] = r
+		compilerStatuses = append(compilerStatuses, r.toStatus())
+	}
+
 	compilers := cfg.Compilers
 	if len(compilers) == 0 {
-		compilers = DetectCompilers(cfg.LLGoBin)
+		for _, r := range resolvedAll {
+			if r.Available {
+				compilers = append(compilers, r.Def.ID)
+			}
+		}
 	}
 	if len(compilers) == 0 {
 		return nil, fmt.Errorf("no supported compilers found")
@@ -155,18 +132,22 @@ func RunSuite(cfg Config) (*SuiteReport, error) {
 		defer os.RemoveAll(cleanupDir)
 	}
 
+	wasmKind, wasmBin := detectWasmRuntime()
+
 	report := &SuiteReport{
-		Timestamp: time.Now().UTC().Format(time.RFC3339),
-		GOOS:      runtime.GOOS,
-		GOARCH:    runtime.GOARCH,
-		Quick:     cfg.Quick,
-		Runs:      cfg.Runs,
-		Warmup:    cfg.Warmup,
-		Compilers: compilers,
+		Timestamp:    time.Now().UTC().Format(time.RFC3339),
+		GOOS:         runtime.GOOS,
+		GOARCH:       runtime.GOARCH,
+		HostCPU:      detectHostCPU(),
+		Quick:        cfg.Quick,
+		Runs:         cfg.Runs,
+		Warmup:       cfg.Warmup,
+		Compilers:    compilers,
+		CompilerInfo: compilerStatuses,
 	}
 
 	for _, spec := range specs {
-		br := runOneBenchmark(spec, compilers, cfg, binDir)
+		br := runOneBenchmark(spec, compilers, resolvedByID, cfg, binDir, wasmKind, wasmBin)
 		report.Benchmarks = append(report.Benchmarks, br)
 	}
 	return report, nil
@@ -178,31 +159,111 @@ type compiledTarget struct {
 	run     *CompilerRun
 }
 
-func runOneBenchmark(spec Spec, compilers []string, cfg Config, binDir string) BenchmarkReport {
+func runOneBenchmark(
+	spec Spec,
+	compilers []string,
+	resolvedByID map[string]resolvedCompiler,
+	cfg Config,
+	binDir string,
+	wasmKind string,
+	wasmBin string,
+) BenchmarkReport {
 	br := BenchmarkReport{
 		ID:        spec.ID,
 		Dimension: spec.Dimension,
 		Title:     spec.Title,
+		Wasm:      spec.Wasm,
 		Compilers: make([]CompilerRun, len(compilers)),
 	}
 
 	var active []compiledTarget
 	for i, comp := range compilers {
-		br.Compilers[i] = CompilerRun{Compiler: comp}
-		if !specSupportsCompiler(spec, comp) {
+		rc, known := resolvedByID[comp]
+		if !known {
+			rc = resolvedCompiler{
+				Def: registry.CompilerDef{
+					ID:          comp,
+					DisplayName: comp,
+					Family:      "systems",
+					BuildMode:   comp,
+					DetectBin:   comp,
+				},
+				Available: false,
+				Version:   "UNAVAILABLE",
+			}
+		}
+
+		br.Compilers[i] = CompilerRun{
+			Compiler:        comp,
+			CompilerFamily:  rc.Def.Family,
+			CompilerVersion: rc.Version,
+		}
+
+		if specSkipsCompiler(spec, comp) {
+			br.Compilers[i].Status = "SKIP"
+			br.Compilers[i].Error = "skipped by bench.json"
+			continue
+		}
+		if !rc.Available {
+			br.Compilers[i].Status = "UNAVAILABLE"
+			br.Compilers[i].Error = "compiler not installed"
+			continue
+		}
+		if spec.Wasm && !rc.Def.WasmSupported {
+			br.Compilers[i].Status = "SKIP"
+			br.Compilers[i].Error = "wasm target not supported"
+			continue
+		}
+		if !specSupportsCompilerDef(spec, rc.Def) {
 			br.Compilers[i].Status = "SKIP"
 			continue
 		}
-		binPath := filepath.Join(binDir, fmt.Sprintf("%s__%s", spec.ID, comp))
-		buildMS, err := buildTarget(spec, comp, cfg.LLGoBin, binPath)
-		br.Compilers[i].BuildMS = buildMS
+
+		ext := ""
+		if spec.Wasm {
+			ext = ".wasm"
+		}
+		binPath := filepath.Join(binDir, fmt.Sprintf("%s__%s%s", spec.ID, comp, ext))
+		coldMS, err := buildResolvedTarget(spec, rc, binPath)
+		br.Compilers[i].BuildMS = coldMS
+		br.Compilers[i].ColdBuildMS = coldMS
 		if err != nil {
 			br.Compilers[i].Status = "BUILD_FAIL"
-			br.Compilers[i].Error = err.Error()
+			br.Compilers[i].Error = sanitizeHomePaths(err.Error())
 			continue
 		}
-		br.Compilers[i].BinaryPath = binPath
-		br.Compilers[i].StrippedBytes = measureStrippedSize(binPath)
+
+		if cfg.MeasureWarmBuild {
+			warmPath := binPath + ".warm"
+			warmMS, warmErr := buildResolvedTarget(spec, rc, warmPath)
+			_ = os.Remove(warmPath)
+			if warmErr == nil {
+				br.Compilers[i].WarmBuildMS = warmMS
+			}
+		}
+
+		if cfg.KeepBins != "" {
+			br.Compilers[i].BinaryPath = sanitizeHomePaths(binPath)
+		}
+
+		if spec.Wasm {
+			rawSz, gzSz, szErr := measureWasmSizes(binPath)
+			if szErr == nil {
+				br.Compilers[i].WasmBytes = rawSz
+				br.Compilers[i].WasmGzipBytes = gzSz
+				br.Compilers[i].StrippedBytes = rawSz
+			}
+			br.Compilers[i].WasmRuntime = wasmKind
+			if wasmKind == "" {
+				// Size measured cleanly; no WASI runtime installed to execute.
+				br.Compilers[i].Status = "PASS"
+				br.Compilers[i].WasmRuntime = "none"
+				continue
+			}
+		} else {
+			br.Compilers[i].StrippedBytes = measureStrippedSize(binPath)
+		}
+
 		active = append(active, compiledTarget{index: i, binPath: binPath, run: &br.Compilers[i]})
 	}
 
@@ -222,7 +283,7 @@ func runOneBenchmark(spec Spec, compilers []string, cfg Config, binDir string) B
 		var lastOut parsedOutput
 		var runErr error
 		for w := 0; w < warmupCount; w++ {
-			out, _, err := executeBinary(t.binPath, spec, cfg.Quick)
+			out, _, err := executeArtifact(t.binPath, spec, cfg.Quick, wasmKind, wasmBin)
 			if err != nil {
 				runErr = err
 				break
@@ -231,7 +292,7 @@ func runOneBenchmark(spec Spec, compilers []string, cfg Config, binDir string) B
 		}
 		if runErr != nil {
 			t.run.Status = "RUN_FAIL"
-			t.run.Error = runErr.Error()
+			t.run.Error = sanitizeHomePaths(runErr.Error())
 			continue
 		}
 		if lastOut.checksum == "" {
@@ -310,10 +371,10 @@ func runOneBenchmark(spec Spec, compilers []string, cfg Config, binDir string) B
 			if t.run.Status == "RUN_FAIL" || t.run.Status == "MISMATCH" {
 				continue
 			}
-			out, proc, err := executeBinary(t.binPath, spec, cfg.Quick)
+			out, proc, err := executeArtifact(t.binPath, spec, cfg.Quick, wasmKind, wasmBin)
 			if err != nil {
 				t.run.Status = "RUN_FAIL"
-				t.run.Error = err.Error()
+				t.run.Error = sanitizeHomePaths(err.Error())
 				continue
 			}
 			if out.checksum != br.RefChecksum {
@@ -382,77 +443,6 @@ func runOneBenchmark(spec Spec, compilers []string, cfg Config, binDir string) B
 	return br
 }
 
-func specSupportsCompiler(spec Spec, comp string) bool {
-	switch comp {
-	case "go", "llgo", "llgo-o3":
-		return spec.GoDir != ""
-	case "clang":
-		return len(spec.CSources) > 0
-	case "clang++":
-		return len(spec.CPPSources) > 0
-	case "rustc":
-		return spec.RustSrc != ""
-	case "zig":
-		return spec.ZigSrc != ""
-	default:
-		return false
-	}
-}
-
-func buildTarget(spec Spec, comp, llgoBin, outPath string) (float64, error) {
-	start := time.Now()
-	var cmd *exec.Cmd
-	switch comp {
-	case "go":
-		cmd = exec.Command("go", "build", "-trimpath", "-o", outPath, ".")
-		cmd.Dir = filepath.Join(spec.Dir, spec.GoDir)
-	case "llgo", "llgo-o3":
-		bin := resolveLLGo(llgoBin)
-		if bin == "" {
-			return 0, fmt.Errorf("llgo binary not found (set --llgo-bin or LLGO_BIN)")
-		}
-		optFlag := "-O2"
-		if comp == "llgo-o3" {
-			optFlag = "-O3"
-		}
-		cmd = exec.Command(bin, "build", optFlag, "-o", outPath, ".")
-		cmd.Dir = filepath.Join(spec.Dir, spec.GoDir)
-	case "clang":
-		args := []string{"-O3", "-fno-fast-math", "-I" + spec.Dir}
-		args = append(args, spec.CFlags...)
-		for _, src := range spec.CSources {
-			args = append(args, filepath.Join(spec.Dir, src))
-		}
-		args = append(args, "-o", outPath)
-		cmd = exec.Command("clang", args...)
-	case "clang++":
-		args := []string{"-O3", "-std=c++20", "-fno-fast-math", "-I" + spec.Dir}
-		args = append(args, spec.CPPFlags...)
-		for _, src := range spec.CPPSources {
-			args = append(args, filepath.Join(spec.Dir, src))
-		}
-		args = append(args, "-o", outPath)
-		cmd = exec.Command("clang++", args...)
-	case "rustc":
-		cmd = exec.Command("rustc", "-C", "opt-level=3", filepath.Join(spec.Dir, spec.RustSrc), "-o", outPath)
-	case "zig":
-		cmd = exec.Command("zig", "build-exe", "-OReleaseFast", "-femit-bin="+outPath, filepath.Join(spec.Dir, spec.ZigSrc))
-	default:
-		return 0, fmt.Errorf("unsupported compiler %q", comp)
-	}
-
-	out, err := cmd.CombinedOutput()
-	elapsedMS := float64(time.Since(start).Nanoseconds()) / 1e6
-	if err != nil {
-		msg := strings.TrimSpace(string(out))
-		if len(msg) > 400 {
-			msg = msg[:400] + "..."
-		}
-		return elapsedMS, fmt.Errorf("%s build failed: %v (%s)", comp, err, msg)
-	}
-	return elapsedMS, nil
-}
-
 type procStats struct {
 	wallMS   float64
 	userMS   float64
@@ -465,12 +455,34 @@ type parsedOutput struct {
 	subs     []SubResult
 }
 
-func executeBinary(binPath string, spec Spec, quick bool) (parsedOutput, procStats, error) {
+func executeArtifact(binPath string, spec Spec, quick bool, wasmKind, wasmBin string) (parsedOutput, procStats, error) {
 	args := spec.Args
 	if quick && len(spec.QuickArgs) > 0 {
 		args = spec.QuickArgs
 	}
-	cmd := exec.Command(binPath, args...)
+
+	var cmd *exec.Cmd
+	if spec.Wasm {
+		switch wasmKind {
+		case "wasmtime":
+			wArgs := []string{"run"}
+			if quick {
+				wArgs = append(wArgs, "--env", "BENCH_QUICK=1")
+			}
+			wArgs = append(wArgs, binPath)
+			wArgs = append(wArgs, args...)
+			cmd = exec.Command(wasmBin, wArgs...)
+		case "node":
+			nArgs := []string{"--input-type=module", "-e", nodeWASIRunnerJS, binPath}
+			nArgs = append(nArgs, args...)
+			cmd = exec.Command(wasmBin, nArgs...)
+		default:
+			return parsedOutput{}, procStats{}, fmt.Errorf("no WASI runtime available for %s", filepath.Base(binPath))
+		}
+	} else {
+		cmd = exec.Command(binPath, args...)
+	}
+
 	cmd.Env = os.Environ()
 	if quick {
 		cmd.Env = append(cmd.Env, "BENCH_QUICK=1")

@@ -1,0 +1,38 @@
+namespace minimal_cli
+
+priv const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325
+priv const FNV_PRIME: u64 = 0x0100_0000_01b3
+
+@inline(never)
+@overflow(wrap)
+priv fn compute_fnv(n: u64) -> u64 {
+    let h: u64 = FNV_OFFSET
+    for i in 0..n {
+        let x = i * 0x9e37_79b9_7f4a_7c15 + 0xbf58_476d_1ce4_e5b9
+        h = (h ^ (x & 0xff)) * FNV_PRIME
+        h = (h ^ ((x >> 8) & 0xff)) * FNV_PRIME
+        h = (h ^ ((x >> 16) & 0xff)) * FNV_PRIME
+        h = (h ^ ((x >> 24) & 0xff)) * FNV_PRIME
+    }
+    h
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n: u64 = 10_000
+    if (std.sys.Env.var("BENCH_QUICK") ?? "") == "1" {
+        n = 1_000
+    }
+    if std.sys.Env.arg(0) is .Some(arg) {
+        if (try std.num.parse_u64(arg)).ok() is .Some(v) && v > 0 {
+            n = v
+        }
+    }
+
+    let t0 = std.perf.now_ns()
+    let chk = compute_fnv(n)
+    let t1 = std.perf.now_ns()
+    let elapsed_ns = if t1 >= t0 { t1 - t0 } else { 0 }
+
+    let hex = std.text.fmt_hex_u64(chk, 16)
+    std.sys.Stdio.write_out("RESULT cold_start checksum=$hex ops=$n elapsed_ns=$elapsed_ns\nCHECKSUM $hex\n")?
+}

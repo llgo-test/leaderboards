@@ -1,0 +1,75 @@
+namespace spectralnorm
+
+@inline(always)
+@overflow(wrap)
+priv fn eval_a(i: u64, j: u64) -> f64 {
+    1.0 / ((((i + j) * (i + j + 1)) / 2 + i + 1).to_f64())
+}
+
+@inline(never)
+priv fn times(mut dst: [f64], src: [f64]) requires dst.len() == src.len() {
+    let n = src.len()
+    for i in 0..n {
+        let sum: f64 = 0.0
+        for j in 0..n {
+            sum += eval_a(i, j) * src[j]
+        }
+        dst[i] = sum
+    }
+}
+
+@inline(never)
+priv fn times_trans(mut dst: [f64], src: [f64]) requires dst.len() == src.len() {
+    let n = src.len()
+    for i in 0..n {
+        let sum: f64 = 0.0
+        for j in 0..n {
+            sum += eval_a(j, i) * src[j]
+        }
+        dst[i] = sum
+    }
+}
+
+priv fn a_ta(mut dst: [f64], mut tmp: [f64], src: [f64]) requires dst.len() == src.len() && tmp.len() == src.len() {
+    times(mut tmp, src)
+    times_trans(mut dst, tmp)
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n: u64 = 1500
+    if (std.sys.Env.var("BENCH_QUICK") ?? "") == "1" {
+        n = 400
+    }
+    if std.sys.Env.arg(0) is .Some(arg) {
+        if (try std.num.parse_u64(arg)).ok() is .Some(v) && v > 0 {
+            n = v
+        }
+    }
+
+    let u: Vec<f64> = Vec.filled(n, 1.0)
+    let v: Vec<f64> = Vec.filled(n, 0.0)
+    let tmp: Vec<f64> = Vec.filled(n, 0.0)
+
+    let t0 = std.perf.now_ns()
+    for _ in 0u64..10 {
+        let vm = v.view_of_mut()
+        let tm = tmp.view_of_mut()
+        a_ta(mut vm, mut tm, u)
+        let um = u.view_of_mut()
+        let tm2 = tmp.view_of_mut()
+        a_ta(mut um, mut tm2, v)
+    }
+    let v_bv: f64 = 0.0
+    let vv: f64 = 0.0
+    for i in 0..n {
+        v_bv += u[i] * v[i]
+        vv += v[i] * v[i]
+    }
+    let res = std.f64.sqrt(v_bv / vv)
+    let t1 = std.perf.now_ns()
+    let elapsed_ns = if t1 >= t0 { t1 - t0 } else { 0 }
+
+    let chk = std.text.fmt_f64_fixed_ties_even(res, 9)
+    let ops = n * n * 40
+    std.sys.Stdio.write_out("RESULT spectralnorm checksum=$chk ops=$ops elapsed_ns=$elapsed_ns\nCHECKSUM $chk\n")?
+}

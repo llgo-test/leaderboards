@@ -1,0 +1,337 @@
+import std.os.io as io
+import std.os.env as env
+import std.os.args as args
+import std.time as time
+import std.math as math
+import std.text as text
+
+const FNV_PRIME UInt64 = 1099511628211
+const LN2 Float = 0.693147180559945309417232121458176568
+const INV_LN2 Float = 1.442695040888963407359924681001892137
+
+fn fnv_offset() UInt64 {
+    let hi UInt64 = 0xcbf29ce4
+    let lo UInt64 = 0x84222325
+    wrapping {
+        (hi << 32) | lo
+    }
+}
+
+fn hex_digit(n UInt64) Text {
+    match n {
+        0 => "0"
+        1 => "1"
+        2 => "2"
+        3 => "3"
+        4 => "4"
+        5 => "5"
+        6 => "6"
+        7 => "7"
+        8 => "8"
+        9 => "9"
+        10 => "a"
+        11 => "b"
+        12 => "c"
+        13 => "d"
+        14 => "e"
+        _ => "f"
+    }
+}
+
+fn fmt_hex16(v UInt64) Text {
+    var out = ""
+    var shift UInt64 = 60
+    var i = 0
+    while i < 16 {
+        let nib = (v >> shift) & 15
+        out = out ++ hex_digit(nib)
+        if shift >= 4 {
+            shift = shift - 4
+        }
+        i = i + 1
+    }
+    out
+}
+
+fn exp_nonpos_f32(x Float32) Float32 {
+    let xd = x.as(Float)
+    if xd < -88.0 {
+        return 0.0f32
+    }
+    let kf = math.floor(xd * INV_LN2 + 0.5)
+    let k = kf.to_int()
+    let r = xd - kf * LN2
+    // Degree-7 Taylor polynomial on |r| <= ln(2)/2 gives < 1e-11 error.
+    let p = 1.0 + r * (1.0 + r * (0.5 + r * (0.16666666666666666 + r * (0.041666666666666664 + r * (0.008333333333333333 + r * (0.001388888888888889 + r * 0.0001984126984126984))))))
+    var res = p
+    var steps = -k
+    while steps > 0 {
+        res = res * 0.5
+        steps = steps - 1
+    }
+    res.as!(Float32)
+}
+
+fn gemm_f32(inout c List[Float32], a List[Float32], a_off Int, b List[Float32], m Int, k Int, n Int) {
+    var i = 0
+    while i < m {
+        let c_base = i * n
+        var j = 0
+        while j < n {
+            c[c_base + j] = 0.0f32
+            j = j + 1
+        }
+        let a_base = a_off + i * k
+        var kk = 0
+        while kk < k {
+            let aik = a[a_base + kk]
+            let b_base = kk * n
+            var jj = 0
+            while jj < n {
+                c[c_base + jj] = c[c_base + jj] + aik * b[b_base + jj]
+                jj = jj + 1
+            }
+            kk = kk + 1
+        }
+        i = i + 1
+    }
+}
+
+fn relu2_gate_f32(inout dst List[Float32], src List[Float32], src_off Int, n Int) {
+    var i = 0
+    while i < n {
+        let x = src[src_off + i]
+        if x > 0.0f32 {
+            dst[i] = x * x
+        } else {
+            dst[i] = 0.0f32
+        }
+        i = i + 1
+    }
+}
+
+fn softmax_rows_f32(inout dst List[Float32], src List[Float32], src_off Int, rows Int, cols Int) {
+    var r = 0
+    while r < rows {
+        let s_base = src_off + r * cols
+        let d_base = r * cols
+        var max_v = src[s_base]
+        var c = 1
+        while c < cols {
+            let v = src[s_base + c]
+            if v > max_v {
+                max_v = v
+            }
+            c = c + 1
+        }
+        var sum Float32 = 0.0f32
+        var c2 = 0
+        while c2 < cols {
+            let e = exp_nonpos_f32(src[s_base + c2] - max_v)
+            dst[d_base + c2] = e
+            sum = sum + e
+            c2 = c2 + 1
+        }
+        let inv Float32 = 1.0f32 / sum
+        var c3 = 0
+        while c3 < cols {
+            dst[d_base + c3] = dst[d_base + c3] * inv
+            c3 = c3 + 1
+        }
+        r = r + 1
+    }
+}
+
+fn row_expectation_q100(p List[Float32], base Int, cols Int) Int {
+    var dot = 0.0
+    var c = 0
+    while c < cols {
+        dot = dot + p[base + c].as(Float) * ((c + 1).as(Float))
+        c = c + 1
+    }
+    math.round(dot * 100.0).to_int()
+}
+
+fn main() {
+    var m = 256
+    var k = 512
+    var n = 64
+    var gemm_iters = 16
+    var gate_n = 65536
+    var gate_iters = 1000
+    var sm_rows = 1024
+    var sm_cols = 256
+    var sm_iters = 20
+
+    var quick = false
+    if let Some(q) = env.Env.get("BENCH_QUICK") {
+        if q == "1" {
+            quick = true
+        }
+    }
+    let cli = args.program_args()
+    if len(cli) > 0 && cli[0] == "quick" {
+        quick = true
+    }
+    if quick {
+        m = 128
+        k = 256
+        n = 32
+        gemm_iters = 8
+        gate_n = 16384
+        gate_iters = 250
+        sm_rows = 256
+        sm_cols = 128
+        sm_iters = 10
+    }
+
+    // 1. Thin FP32 GEMM
+    var a List[Float32] = []
+    var r = 0
+    while r < m + 8 {
+        var kk = 0
+        while kk < k {
+            let iv = ((r * 7 + kk * 13) & 15) - 8
+            a.push(((iv.as(Float)) * 0.125).as!(Float32))
+            kk = kk + 1
+        }
+        r = r + 1
+    }
+    var b List[Float32] = []
+    var kk2 = 0
+    while kk2 < k {
+        var j = 0
+        while j < n {
+            let iv = ((kk2 * 11 + j * 5) & 15) - 8
+            b.push(((iv.as(Float)) * 0.125).as!(Float32))
+            j = j + 1
+        }
+        kk2 = kk2 + 1
+    }
+    var c List[Float32] = []
+    var ci = 0
+    let mn = m * n
+    while ci < mn {
+        c.push(0.0f32)
+        ci = ci + 1
+    }
+
+    let t0 = time.monotonic_ns()
+    var iter_hash = fnv_offset()
+    var it = 0
+    while it < gemm_iters {
+        let off = it & 7
+        gemm_f32(c, a, off * k, b, m, k, n)
+        if mn > 0 {
+            let q = (c[(it * 97) % mn].as(Float) * 64.0).to_int()
+            wrapping {
+                iter_hash = (iter_hash ^ (q.as!(UInt64))) * FNV_PRIME
+            }
+        }
+        it = it + 1
+    }
+    let d_gemm = time.monotonic_ns() - t0
+    var c_gemm = fnv_offset()
+    var idx = 0
+    while idx < mn {
+        let q = (c[idx].as(Float) * 64.0).to_int()
+        wrapping {
+            c_gemm = (c_gemm ^ (q.as!(UInt64))) * FNV_PRIME
+        }
+        idx = idx + 1
+    }
+    c_gemm = c_gemm ^ iter_hash
+    let gemm_ops = 2 * m * k * n * gemm_iters
+    io.println("RESULT gemm_f32 checksum=" ++ fmt_hex16(c_gemm) ++ " ops=" ++ text.from_int(gemm_ops) ++ " elapsed_ns=" ++ text.from_int(d_gemm))
+
+    // 2. Squared ReLU gate
+    var gx List[Float32] = []
+    var gi = 0
+    while gi < gate_n + 16 {
+        let iv = ((gi * 19 + 5) & 31) - 16
+        gx.push(((iv.as(Float)) * 0.25).as!(Float32))
+        gi = gi + 1
+    }
+    var gy List[Float32] = []
+    var gi2 = 0
+    while gi2 < gate_n {
+        gy.push(0.0f32)
+        gi2 = gi2 + 1
+    }
+    let t1 = time.monotonic_ns()
+    iter_hash = fnv_offset()
+    var it2 = 0
+    while it2 < gate_iters {
+        let off = it2 & 7
+        relu2_gate_f32(gy, gx, off, gate_n)
+        if gate_n > 0 {
+            let q = (gy[(it2 * 131) % gate_n].as(Float) * 16.0).to_int()
+            wrapping {
+                iter_hash = (iter_hash ^ (q.as!(UInt64))) * FNV_PRIME
+            }
+        }
+        it2 = it2 + 1
+    }
+    let d_relu = time.monotonic_ns() - t1
+    var c_relu = fnv_offset()
+    var gi3 = 0
+    while gi3 < gate_n {
+        let q = (gy[gi3].as(Float) * 16.0).to_int()
+        wrapping {
+            c_relu = (c_relu ^ (q.as!(UInt64))) * FNV_PRIME
+        }
+        gi3 = gi3 + 1
+    }
+    c_relu = c_relu ^ iter_hash
+    io.println("RESULT relu2_gate checksum=" ++ fmt_hex16(c_relu) ++ " ops=" ++ text.from_int(gate_iters * gate_n) ++ " elapsed_ns=" ++ text.from_int(d_relu))
+
+    // 3. Numerically stable row-wise Softmax
+    var sx List[Float32] = []
+    var sr = 0
+    while sr < sm_rows + 8 {
+        var sc = 0
+        while sc < sm_cols {
+            let iv = ((sr * 17 + sc * 13 + 3) & 31) - 16
+            sx.push(((iv.as(Float)) * 0.25).as!(Float32))
+            sc = sc + 1
+        }
+        sr = sr + 1
+    }
+    var sy List[Float32] = []
+    var si = 0
+    let sm_total = sm_rows * sm_cols
+    while si < sm_total {
+        sy.push(0.0f32)
+        si = si + 1
+    }
+    let t2 = time.monotonic_ns()
+    iter_hash = fnv_offset()
+    var it3 = 0
+    while it3 < sm_iters {
+        let off = it3 & 7
+        softmax_rows_f32(sy, sx, off * sm_cols, sm_rows, sm_cols)
+        if sm_rows > 0 {
+            let rr = (it3 * 7) % sm_rows
+            let q = row_expectation_q100(sy, rr * sm_cols, sm_cols)
+            wrapping {
+                iter_hash = (iter_hash ^ (q.as!(UInt64))) * FNV_PRIME
+            }
+        }
+        it3 = it3 + 1
+    }
+    let d_soft = time.monotonic_ns() - t2
+    var c_soft = fnv_offset()
+    var sr2 = 0
+    while sr2 < sm_rows {
+        let q = row_expectation_q100(sy, sr2 * sm_cols, sm_cols)
+        wrapping {
+            c_soft = (c_soft ^ (q.as!(UInt64))) * FNV_PRIME
+        }
+        sr2 = sr2 + 1
+    }
+    c_soft = c_soft ^ iter_hash
+    io.println("RESULT softmax_rows checksum=" ++ fmt_hex16(c_soft) ++ " ops=" ++ text.from_int(sm_iters * sm_rows * sm_cols) ++ " elapsed_ns=" ++ text.from_int(d_soft))
+
+    let combined = c_gemm ^ c_relu ^ c_soft
+    io.println("CHECKSUM " ++ fmt_hex16(combined))
+}

@@ -1,0 +1,138 @@
+namespace sieve_sort_map
+
+priv const FNV_OFFSET: u64 = 14695981039346656037
+priv const FNV_PRIME: u64 = 1099511628211
+priv const LCG_MUL: u64 = 6364136223846793005
+priv const LCG_INC: u64 = 1442695040888963407
+
+@inline(always)
+@overflow(wrap)
+priv fn mix_key(i: u64) -> u64 {
+    let x = (i + 1) * 0x9e37_79b9_7f4a_7c15
+    x ^ (x >> 32)
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn run_sieve(n: u64) -> u64 {
+    let is_comp = Vec.zeroed_u8(n + 1)
+    is_comp[0] = 1
+    is_comp[1] = 1
+    let p: u64 = 2
+    while p * p <= n {
+        if is_comp[p] == 0 {
+            let m = p * p
+            while m <= n {
+                is_comp[m] = 1
+                m += p
+            }
+        }
+        p += 1
+    }
+    let count: u64 = 0
+    let h: u64 = FNV_OFFSET
+    for i in 2..=n {
+        if is_comp[i] == 0 {
+            count += 1
+            h = (h ^ i) * FNV_PRIME
+        }
+    }
+    h ^ (count << 32)
+}
+
+@inline(never)
+priv fn run_sort_i64(mut arr: Vec<i64>) {
+    arr.sort_unstable()
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn run_hashmap_lookup(num_keys: u64, num_lookups: u64) -> u64 {
+    let m: Map<u64, u64> = Map.with_capacity(num_keys)
+    for i in 0..num_keys {
+        let k = mix_key(i)
+        m.insert(k, k ^ 0x517c_c1b7_2722_0a95)
+    }
+    let rng: u64 = 0x1234_5678_9abc_def0
+    let acc: u64 = FNV_OFFSET
+    let hits: u64 = 0
+    let span = num_keys * 2
+    for _ in 0..num_lookups {
+        rng = rng * LCG_MUL + LCG_INC
+        let q_idx = rng % span
+        let qk = mix_key(q_idx)
+        if m.get_view(qk) is .Some(val) {
+            acc = (acc ^ val) * FNV_PRIME + 1
+            hits += 1
+        } else {
+            acc = (acc ^ qk) * FNV_PRIME
+        }
+    }
+    acc ^ (hits << 32)
+}
+
+@overflow(wrap)
+priv fn fill_sort_input(sort_n: u64) -> Vec<i64> {
+    let arr: Vec<i64> = Vec.with_capacity(sort_n)
+    let rng: u64 = 0x9e37_79b9_7f4a_7c15
+    for _ in 0..sort_n {
+        rng = rng * LCG_MUL + LCG_INC
+        arr.push((rng ^ (rng >> 33)).to_i64())
+    }
+    arr
+}
+
+@overflow(wrap)
+priv fn hash_i64_slice(arr: [i64]) -> u64 {
+    let h: u64 = FNV_OFFSET
+    for v in arr {
+        h = (h ^ v.to_u64()) * FNV_PRIME
+    }
+    h
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let sieve_n: u64 = 4_000_000
+    let sort_n: u64 = 500_000
+    let map_keys: u64 = 100_000
+    let map_lookups: u64 = 1_000_000
+
+    let quick = (std.sys.Env.var("BENCH_QUICK") ?? "") == "1"
+    if (std.sys.Env.arg(0) ?? "") == "quick" {
+        quick = true
+    }
+    if quick {
+        sieve_n = 500_000
+        sort_n = 100_000
+        map_keys = 20_000
+        map_lookups = 200_000
+    }
+
+    let t0 = std.perf.now_ns()
+    let c_sieve = run_sieve(sieve_n)
+    let t1 = std.perf.now_ns()
+    let d_sieve = if t1 >= t0 { t1 - t0 } else { 0 }
+    let h_sieve = std.text.fmt_hex_u64(c_sieve, 16)
+    std.sys.Stdio.write_out("RESULT sieve checksum=$h_sieve ops=$sieve_n elapsed_ns=$d_sieve\n")?
+
+    let arr = fill_sort_input(sort_n)
+    let t2 = std.perf.now_ns()
+    run_sort_i64(mut arr)
+    let t3 = std.perf.now_ns()
+    let d_sort = if t3 >= t2 { t3 - t2 } else { 0 }
+    let c_sort = hash_i64_slice(arr)
+    let h_sort = std.text.fmt_hex_u64(c_sort, 16)
+    std.sys.Stdio.write_out("RESULT sort_i64 checksum=$h_sort ops=$sort_n elapsed_ns=$d_sort\n")?
+
+    let t4 = std.perf.now_ns()
+    let c_map = run_hashmap_lookup(map_keys, map_lookups)
+    let t5 = std.perf.now_ns()
+    let d_map = if t5 >= t4 { t5 - t4 } else { 0 }
+    let h_map = std.text.fmt_hex_u64(c_map, 16)
+    let map_ops = map_keys + map_lookups
+    std.sys.Stdio.write_out("RESULT hashmap_lookup checksum=$h_map ops=$map_ops elapsed_ns=$d_map\n")?
+
+    let combined = c_sieve ^ c_sort ^ c_map
+    let h_comb = std.text.fmt_hex_u64(combined, 16)
+    std.sys.Stdio.write_out("CHECKSUM $h_comb\n")?
+}

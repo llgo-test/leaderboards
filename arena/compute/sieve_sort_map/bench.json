@@ -1,0 +1,17 @@
+{
+  "id": "sieve_sort_map",
+  "dimension": "compute",
+  "title": "Sieve, In-Place Sort & Native HashMap Lookup",
+  "description": "Three-kernel systems compute suite: Sieve of Eratosthenes, stdlib int64 sort, and native hash map insert/lookup with deterministic FNV-1a verification.",
+  "go_dir": ".",
+  "c_sources": ["c/main.c"],
+  "cpp_sources": ["cpp/main.cpp"],
+  "rust_src": "rust/main.rs",
+  "zig_src": "zig/main.zig",
+  "blood_src": "blood/main.blood",
+  "taut_src": "taut/main.taut",
+  "sources": {
+    "blood": "blood/main.blood",
+    "taut": "taut/main.taut"
+  }
+}

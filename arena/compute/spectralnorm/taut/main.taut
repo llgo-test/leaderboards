@@ -1,0 +1,113 @@
+import std.os.io as io
+import std.os.env as env
+import std.os.args as args
+import std.time as time
+import std.math as math
+import std.text as text
+
+fn eval_a(i Int, j Int) Float {
+    let s = i + j
+    let denom = (s * (s + 1)) / 2 + i + 1
+    1.0 / (denom.as(Float))
+}
+
+fn times(inout dst List[Float], src List[Float], n Int) {
+    var i = 0
+    while i < n {
+        var sum = 0.0
+        var j = 0
+        while j < n {
+            sum = sum + eval_a(i, j) * src[j]
+            j = j + 1
+        }
+        dst[i] = sum
+        i = i + 1
+    }
+}
+
+fn times_trans(inout dst List[Float], src List[Float], n Int) {
+    var i = 0
+    while i < n {
+        var sum = 0.0
+        var j = 0
+        while j < n {
+            sum = sum + eval_a(j, i) * src[j]
+            j = j + 1
+        }
+        dst[i] = sum
+        i = i + 1
+    }
+}
+
+fn a_ta(inout dst List[Float], inout tmp List[Float], src List[Float], n Int) {
+    times(tmp, src, n)
+    times_trans(dst, tmp, n)
+}
+
+fn fmt_fixed9(val Float) Text {
+    let neg = val < 0.0
+    let a = if neg { -val } else { val }
+    let scaled = math.round(a * 1000000000.0).to_int()
+    let whole = scaled / 1000000000
+    let frac = scaled % 1000000000
+    let frac_raw = text.from_int(frac)
+    var pad = ""
+    var z = len(frac_raw)
+    while z < 9 {
+        pad = pad ++ "0"
+        z = z + 1
+    }
+    let sign = if neg { "-" } else { "" }
+    sign ++ text.from_int(whole) ++ "." ++ pad ++ frac_raw
+}
+
+fn main() {
+    var n = 1500
+    if let Some(q) = env.Env.get("BENCH_QUICK") {
+        if q == "1" {
+            n = 400
+        }
+    }
+    let cli = args.program_args()
+    if len(cli) > 0 {
+        if let Ok(v) = cli[0].parse_int() {
+            if v > 0 {
+                n = v
+            }
+        }
+    }
+
+    var u List[Float] = []
+    var v List[Float] = []
+    var tmp List[Float] = []
+    var k = 0
+    while k < n {
+        u.push(1.0)
+        v.push(0.0)
+        tmp.push(0.0)
+        k = k + 1
+    }
+
+    let t0 = time.monotonic_ns()
+    var iter = 0
+    while iter < 10 {
+        a_ta(v, tmp, u, n)
+        a_ta(u, tmp, v, n)
+        iter = iter + 1
+    }
+    var v_bv = 0.0
+    var vv = 0.0
+    var i = 0
+    while i < n {
+        v_bv = v_bv + u[i] * v[i]
+        vv = vv + v[i] * v[i]
+        i = i + 1
+    }
+    let res = math.sqrt_nonnegative_float(v_bv / vv)
+    let elapsed = time.monotonic_ns() - t0
+
+    let chk = fmt_fixed9(res)
+    let ops = n * n * 40
+    io.println("RESULT spectralnorm checksum=" ++ chk ++ " ops=" ++ text.from_int(ops) ++ " elapsed_ns=" ++ text.from_int(elapsed))
+    io.println("CHECKSUM " ++ chk)
+}

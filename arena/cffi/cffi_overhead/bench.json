@@ -2,7 +2,10 @@
   "id": "cffi_overhead",
   "dimension": "cffi",
   "title": "C Interop & Callback Reentrancy Cost",
-  "description": "Compares Go cgo vs LLGo direct //go:linkname C.* vs C baseline on noop, 6-scalar, struct/slice pointer, and C->Go->C callback reentry.",
+  "description": "Compares Go cgo vs LLGo direct //go:linkname C.* vs C/C++/Rust/Zig C-ABI baselines on noop, 6-scalar, struct/slice pointer, and callback reentry.",
   "go_dir": ".",
-  "c_sources": ["c/main.c", "bench_cffi.c"]
+  "c_sources": ["c/main.c", "bench_cffi.c"],
+  "cpp_sources": ["cpp/main.cpp", "bench_cffi.c"],
+  "rust_src": "rust/main.rs",
+  "zig_src": "zig/main.zig"
 }

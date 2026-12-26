@@ -26,6 +26,27 @@ var (
 		"gitlab": true,
 		"other":  true,
 	}
+	validCompilerFamilies = map[string]bool{
+		"go":       true,
+		"systems":  true,
+		"verified": true,
+	}
+	validBuildModes = map[string]bool{
+		"go":       true,
+		"llgo":     true,
+		"llgo-o3":  true,
+		"marmot":   true,
+		"tinygo":   true,
+		"gccgo":    true,
+		"clang":    true,
+		"clang++":  true,
+		"rustc":    true,
+		"zig":      true,
+		"blood":    true,
+		"taut":     true,
+		"template": true,
+	}
+	hexColorRegex = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 )
 
 // ValidateAll validates all registries, referenced entry directories, and firewall rules.
@@ -51,6 +72,13 @@ func ValidateAll(root string) []string {
 		errs = append(errs, err.Error())
 	} else {
 		errs = append(errs, validateISARules(isaRules)...)
+	}
+
+	compilers, err := LoadCompilers(root)
+	if err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		errs = append(errs, validateCompilers(compilers)...)
 	}
 
 	errs = append(errs, scanFirewallAndPolicy(root)...)
@@ -235,6 +263,52 @@ func validateISAArchRule(prefix string, arch ISAArchRule) []string {
 	for _, pat := range arch.ForbidAny {
 		if _, err := regexp.Compile(pat); err != nil {
 			errs = append(errs, fmt.Sprintf("%s: invalid forbid_any regex %q: %v", prefix, pat, err))
+		}
+	}
+	return errs
+}
+
+func validateCompilers(reg *CompilersRegistry) []string {
+	var errs []string
+	if reg.SchemaVersion != 1 {
+		errs = append(errs, fmt.Sprintf("compilers.json: unsupported schema_version %d (want 1)", reg.SchemaVersion))
+	}
+	if len(reg.Compilers) == 0 {
+		errs = append(errs, "compilers.json: compilers list must be non-empty")
+	}
+	seen := make(map[string]bool)
+	for i, c := range reg.Compilers {
+		prefix := fmt.Sprintf("compilers.json: compilers[%d] (%s)", i, c.ID)
+		if strings.TrimSpace(c.ID) == "" {
+			errs = append(errs, prefix+": id must be non-empty")
+		} else if seen[c.ID] {
+			errs = append(errs, prefix+": duplicate compiler id")
+		} else {
+			seen[c.ID] = true
+		}
+		if strings.TrimSpace(c.DisplayName) == "" {
+			errs = append(errs, prefix+": display_name must be non-empty")
+		}
+		if !validCompilerFamilies[c.Family] {
+			errs = append(errs, fmt.Sprintf("%s: invalid family %q", prefix, c.Family))
+		}
+		if strings.TrimSpace(c.Language) == "" {
+			errs = append(errs, prefix+": language must be non-empty")
+		}
+		if !hexColorRegex.MatchString(c.ColorHex) {
+			errs = append(errs, fmt.Sprintf("%s: invalid color_hex %q (want #RRGGBB)", prefix, c.ColorHex))
+		}
+		if strings.TrimSpace(c.DetectBin) == "" {
+			errs = append(errs, prefix+": detect_bin must be non-empty")
+		}
+		if strings.TrimSpace(c.SourceKey) == "" {
+			errs = append(errs, prefix+": source_key must be non-empty")
+		}
+		if !validBuildModes[c.BuildMode] {
+			errs = append(errs, fmt.Sprintf("%s: invalid build_mode %q", prefix, c.BuildMode))
+		}
+		if c.BuildMode == "template" && len(c.NativeCmd) == 0 {
+			errs = append(errs, prefix+": template build_mode requires non-empty native_cmd")
 		}
 	}
 	return errs

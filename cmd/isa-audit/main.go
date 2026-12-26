@@ -73,7 +73,7 @@ func main() {
 			os.Exit(1)
 		}
 		for _, e := range entries {
-			if e.IsDir() || strings.HasSuffix(e.Name(), ".strip-tmp") {
+			if e.IsDir() || strings.HasSuffix(e.Name(), ".strip-tmp") || strings.HasSuffix(e.Name(), ".wasm") {
 				continue
 			}
 			benchID, comp, ok := strings.Cut(e.Name(), "__")

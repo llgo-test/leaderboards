@@ -89,6 +89,34 @@ type ISAArchRule struct {
 	MinMatches int      `json:"min_matches"`
 }
 
+// CompilersRegistry defines all registered competitor compilers and toolchains.
+type CompilersRegistry struct {
+	SchemaVersion int           `json:"schema_version"`
+	Compilers     []CompilerDef `json:"compilers"`
+}
+
+// CompilerDef describes a single competitor compiler or language toolchain.
+type CompilerDef struct {
+	ID            string            `json:"id"`
+	DisplayName   string            `json:"display_name"`
+	Family        string            `json:"family"`
+	Language      string            `json:"language"`
+	ColorHex      string            `json:"color_hex"`
+	DetectBin     string            `json:"detect_bin"`
+	EnvOverride   string            `json:"env_override,omitempty"`
+	VersionArgs   []string          `json:"version_args"`
+	SourceKey     string            `json:"source_key"`
+	BuildMode     string            `json:"build_mode"`
+	NativeCmd     []string          `json:"native_cmd,omitempty"`
+	WasmCmd       []string          `json:"wasm_cmd,omitempty"`
+	Env           map[string]string `json:"env,omitempty"`
+	WasmEnv       map[string]string `json:"wasm_env,omitempty"`
+	WasmSupported bool              `json:"wasm_supported"`
+	InstallRecipe string            `json:"install_recipe,omitempty"`
+	Homepage      string            `json:"homepage,omitempty"`
+	Notes         string            `json:"notes,omitempty"`
+}
+
 func loadJSONFile(path string, dst any) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -130,6 +158,20 @@ func LoadISARules(root string) (*ISARulesRegistry, error) {
 // LoadISARulesFromPath reads an ISA rules JSON file from an explicit path.
 func LoadISARulesFromPath(path string) (*ISARulesRegistry, error) {
 	var reg ISARulesRegistry
+	if err := loadJSONFile(path, &reg); err != nil {
+		return nil, err
+	}
+	return &reg, nil
+}
+
+// LoadCompilers reads registry/compilers.json under root.
+func LoadCompilers(root string) (*CompilersRegistry, error) {
+	return LoadCompilersFromPath(filepath.Join(root, "registry", "compilers.json"))
+}
+
+// LoadCompilersFromPath reads a compilers registry JSON file from an explicit path.
+func LoadCompilersFromPath(path string) (*CompilersRegistry, error) {
+	var reg CompilersRegistry
 	if err := loadJSONFile(path, &reg); err != nil {
 		return nil, err
 	}

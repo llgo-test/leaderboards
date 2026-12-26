@@ -1,0 +1,88 @@
+import std.os.args
+import std.os.env
+import std.os.io
+import std.text
+import std.time
+
+fn hex_nibble(n Int) Text {
+    match n {
+        0 => "0"
+        1 => "1"
+        2 => "2"
+        3 => "3"
+        4 => "4"
+        5 => "5"
+        6 => "6"
+        7 => "7"
+        8 => "8"
+        9 => "9"
+        10 => "a"
+        11 => "b"
+        12 => "c"
+        13 => "d"
+        14 => "e"
+        _ => "f"
+    }
+}
+
+fn to_hex16(v UInt64) Text {
+    var out = ""
+    var shift = 60
+    let mask UInt64 = 15
+    while shift >= 0 {
+        let nib = ((v >> shift.wrapping_as(UInt64)) & mask).wrapping_as(Int)
+        out = f"{out}{hex_nibble(nib)}"
+        shift -= 4
+    }
+    out
+}
+
+fn compute_fnv(n Int) UInt64 {
+    var h UInt64 = 0xcbf29ce484222325
+    let prime UInt64 = 0x100000001b3
+    let mul_c UInt64 = 0x9e3779b97f4a7c15
+    let add_c UInt64 = 0xbf58476d1ce4e5b9
+    let mask UInt64 = 255
+    let s8 UInt64 = 8
+    let s16 UInt64 = 16
+    let s24 UInt64 = 24
+    var i = 0
+    while i < n {
+        let x = i.wrapping_as(UInt64).wrapping_mul(mul_c).wrapping_add(add_c)
+        h = (h ^ (x & mask)).wrapping_mul(prime)
+        h = (h ^ ((x >> s8) & mask)).wrapping_mul(prime)
+        h = (h ^ ((x >> s16) & mask)).wrapping_mul(prime)
+        h = (h ^ ((x >> s24) & mask)).wrapping_mul(prime)
+        i += 1
+    }
+    h
+}
+
+pub fn main() Int {
+    var n = 10000
+    if let Some(q) = env.Env.get("BENCH_QUICK") {
+        if q == "1" {
+            n = 1000
+        }
+    }
+    let argv = args.argv()
+    if len(argv) > 1 {
+        match argv[1].parse_int() {
+            Ok(v) => {
+                if v > 0 {
+                    n = v
+                }
+            }
+            Err(_) => {}
+        }
+    }
+
+    let t0 = time.monotonic_ns()
+    let chk = compute_fnv(n)
+    let elapsed = time.monotonic_ns() - t0
+    let hex = to_hex16(chk)
+
+    io.println(f"RESULT cold_start checksum={hex} ops={n} elapsed_ns={elapsed}")
+    io.println(f"CHECKSUM {hex}")
+    0
+}

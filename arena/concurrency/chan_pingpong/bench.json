@@ -3,5 +3,9 @@
   "dimension": "concurrency",
   "title": "Channels, Goroutine Fan-Out & Lock Contention",
   "description": "Measures unbuffered/buffered channel ping-pong (GOMAXPROCS=1 and N), goroutine spawn/join fan-out, and mutex/atomic contention.",
-  "go_dir": "."
+  "go_dir": ".",
+  "cpp_sources": ["cpp/main.cpp"],
+  "cpp_flags": ["-pthread"],
+  "rust_src": "rust/main.rs",
+  "zig_src": "zig/main.zig"
 }

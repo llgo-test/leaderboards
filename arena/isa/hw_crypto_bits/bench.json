@@ -5,5 +5,9 @@
   "description": "Exercises math.FMA, math/bits, hash/crc32 Castagnoli, crypto/sha256, and crypto/aes GCM audited by cmd/isa-audit.",
   "go_dir": ".",
   "c_sources": ["c/main.c"],
-  "c_flags": ["-lm"]
+  "c_flags": ["-lm"],
+  "cpp_sources": ["cpp/main.cpp"],
+  "cpp_flags": ["-lm"],
+  "rust_src": "rust/main.rs",
+  "zig_src": "zig/main.zig"
 }
