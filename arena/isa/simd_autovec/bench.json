@@ -1,0 +1,8 @@
+{
+  "id": "simd_autovec",
+  "dimension": "isa",
+  "title": "Pure-Scalar SIMD Auto-Vectorization",
+  "description": "Pure-scalar idiomatic loops (dot_f64, dot_f32, saxpy_f32, sum_i32, ascii_upper) audited by cmd/isa-audit for NEON/AVX2 emission.",
+  "go_dir": ".",
+  "c_sources": ["c/main.c"]
+}

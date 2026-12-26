@@ -1,0 +1,9 @@
+{
+  "id": "nbody",
+  "dimension": "compute",
+  "title": "N-Body Orbital Simulation (FP64)",
+  "description": "5-body solar system numerical integration testing FP64 throughput and FMA.",
+  "go_dir": ".",
+  "c_sources": ["c/main.c"],
+  "c_flags": ["-lm"]
+}

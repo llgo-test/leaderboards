@@ -1,0 +1,8 @@
+{
+  "id": "call_dispatch",
+  "dimension": "dispatch",
+  "title": "Callable Dispatch Overhead",
+  "description": "Measures direct, indirect func ptr, non-escaping/escaping closure, mono/mega interface, and reflect.Value.Call dispatch overhead.",
+  "go_dir": ".",
+  "c_sources": ["c/main.c"]
+}

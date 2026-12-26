@@ -1,0 +1,8 @@
+{
+  "id": "binarytrees",
+  "dimension": "compute",
+  "title": "Binary Trees Allocation & GC Stress",
+  "description": "Balanced binary tree allocate/check/drop workload stressing allocator and GC.",
+  "go_dir": ".",
+  "c_sources": ["c/main.c"]
+}

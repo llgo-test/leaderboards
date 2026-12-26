@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet and unit tests
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+
+      - name: Validate registries and firewall rules
+        run: go run ./cmd/lbctl validate
+
+      - name: Verify README synchronization
+        run: go run ./cmd/lbctl sync-readme --check
+
+      - name: Build Pure-Go CLI tools
+        run: |
+          mkdir -p bin
+          go build -o bin/lbctl ./cmd/lbctl
+          go build -o bin/benchrun ./cmd/benchrun
+          go build -o bin/isa-audit ./cmd/isa-audit
+
+      - name: Quick arena smoke test and ISA audit
+        run: |
+          ./bin/benchrun --quick --runs=2 --warmup=1 --compilers=go,clang --arena=nbody,call_dispatch,cffi_overhead,chan_pingpong,simd_autovec,hw_crypto_bits --keep-bins=.bench-bins
+          ./bin/isa-audit --bin-dir=.bench-bins

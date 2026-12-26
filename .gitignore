@@ -1,0 +1,19 @@
+# Build outputs and temporary benchmark artifacts
+/bin/
+/build/
+/dist/
+/tmp/
+*.exe
+*.out
+*.prof
+*.test
+.bench-bins/
+monitor_report.json
+bench_report.json
+isa_report.json
+
+# OS and editor artifacts
+.DS_Store
+.idea/
+.vscode/
+*.swp

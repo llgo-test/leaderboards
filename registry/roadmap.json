@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "categories": [
+    {
+      "id": "foundation",
+      "title": "1. Repository Foundation, Registry & Pure-Go Ops Tooling",
+      "items": [
+        {
+          "id": "foundation-registry",
+          "title": "Single-source registry/boards.json, registry/roadmap.json, and registry/isa-rules.json with Zero-Hack policy",
+          "done": true,
+          "notes": "Schema v1 with T1/T2 external boards, REF suites, archived exclusions, and arm64/amd64 ISA rules."
+        },
+        {
+          "id": "foundation-lbctl",
+          "title": "Pure-Go cmd/lbctl (validate, sync-readme --check, monitor) with firewall scanner and unit tests",
+          "done": true,
+          "notes": "Zero Python files; compiles with both go and llgo."
+        },
+        {
+          "id": "foundation-benchrun-isa",
+          "title": "Pure-Go cmd/benchrun (checksum gate, interleaved timing, RSS, binary size) and cmd/isa-audit (objdump ISA matrix)",
+          "done": true,
+          "notes": "Supports go, llgo, clang, clang++, rustc, zig with exact output verification."
+        },
+        {
+          "id": "foundation-ci",
+          "title": "GitHub Actions ci.yml (test, validate, sync-readme --check, build) and daily monitor.yml",
+          "done": true,
+          "notes": "Automated PR gate and daily upstream archival/PR/release-drift monitoring."
+        }
+      ]
+    },
+    {
+      "id": "leaderboards",
+      "title": "2. External Public Leaderboard Submissions (entries/)",
+      "items": [
+        {
+          "id": "lb-related-post-gen",
+          "title": "T1 #1 zupat/related_post_gen: prepare entries/related-post-gen mirror and submit upstream PR",
+          "done": false,
+          "notes": "Mirror ready in entries/related-post-gen/; pending upstream PR submission."
+        },
+        {
+          "id": "lb-http-arena",
+          "title": "T1 #2 http-arena/HttpArena: prepare Dockerized llgo-stdlib mirror and submit upstream PR",
+          "done": false,
+          "notes": "Mirror ready in entries/http-arena/; pending Http11Probe run and upstream PR."
+        },
+        {
+          "id": "lb-web-frameworks",
+          "title": "T1 #3 the-benchmarker/web-frameworks: prepare llgo/nethttp mirror and submit upstream PR",
+          "done": false,
+          "notes": "Queued after T1 #1 and T1 #2."
+        },
+        {
+          "id": "lb-kostya",
+          "title": "T2 #4 kostya/benchmarks: add *_go_llgo Makefile targets across all 5 suites",
+          "done": false,
+          "notes": "Queued; reuses upstream go/ sources."
+        },
+        {
+          "id": "lb-pl-benchmarks",
+          "title": "T2 #5 hanabi1224/Programming-Language-Benchmarks: prepare bench_go_llgo.yaml and submit upstream PR",
+          "done": false,
+          "notes": "Mirror ready in entries/programming-language-benchmarks/; pending official container image tag."
+        },
+        {
+          "id": "lb-languages",
+          "title": "T2 #6 bddicken/languages: add llgo target for loops, fibonacci, levenshtein",
+          "done": false,
+          "notes": "Queued; tracks upstream merge cadence."
+        },
+        {
+          "id": "lb-golang-sweet",
+          "title": "REF golang/benchmarks (sweet): automate llgo vs go benchstat scorecard",
+          "done": false,
+          "notes": "Self-hosted application-level comparison."
+        }
+      ]
+    },
+    {
+      "id": "dim1-compute",
+      "title": "3. Arena Dimension 1: General Compute & Memory (arena/compute/)",
+      "items": [
+        {
+          "id": "dim1-nbody",
+          "title": "nbody (Go + LLGo + C): FP64 solar system orbital simulation",
+          "done": true,
+          "notes": "Strict IEEE-754 checksum parity verified across go, llgo, and clang."
+        },
+        {
+          "id": "dim1-spectralnorm",
+          "title": "spectralnorm (Go + LLGo + C): dense matrix-vector eigenvalue iteration",
+          "done": true,
+          "notes": "Exercises nested FP64 loops, math.Sqrt, and bounds-check elimination."
+        },
+        {
+          "id": "dim1-binarytrees",
+          "title": "binarytrees (Go + LLGo + C): balanced binary tree allocation and GC stress",
+          "done": true,
+          "notes": "Tracks wall time and peak RSS across GC vs manual allocator."
+        },
+        {
+          "id": "dim1-json-gzip",
+          "title": "json_gzip (Go + LLGo): stdlib encoding/json + compress/gzip round-trip",
+          "done": true,
+          "notes": "Measures real-world serialization, compression, and slice throughput."
+        },
+        {
+          "id": "dim1-extended",
+          "title": "Extended compute kernels: fannkuch-redux, mandelbrot, regex-redux, sort-int-struct (Go + C + Rust + Zig)",
+          "done": false,
+          "notes": "Planned expansion after initial baseline publication."
+        }
+      ]
+    },
+    {
+      "id": "dim2-dispatch",
+      "title": "4. Arena Dimension 2: Callable Dispatch Overhead (arena/dispatch/)",
+      "items": [
+        {
+          "id": "dim2-call-dispatch",
+          "title": "call_dispatch (Go + LLGo + C): direct, func_ptr, non-escaping & escaping closures, mono & mega interfaces, reflect.Value.Call",
+          "done": true,
+          "notes": "Isolates per-call ns/op with anti-DCE sinks and exact step checksums."
+        },
+        {
+          "id": "dim2-reflect-makefunc",
+          "title": "Extended dispatch: bimorphic interface WPD check and reflect.MakeFunc trampoline benchmark",
+          "done": false,
+          "notes": "Planned expansion for devirtualization and dynamic thunk profiling."
+        }
+      ]
+    },
+    {
+      "id": "dim3-cffi",
+      "title": "5. Arena Dimension 3: C Interop Cost (arena/cffi/)",
+      "items": [
+        {
+          "id": "dim3-cffi-overhead",
+          "title": "cffi_overhead (shared C lib + Go cgo + LLGo direct //go:linkname C.* + C baseline): noop, 6-scalar, struct/slice pointer, C->Go callback reentry",
+          "done": true,
+          "notes": "Compares Go cgo trampoline cost directly against LLGo native C ABI and clang."
+        },
+        {
+          "id": "dim3-batch-crossover",
+          "title": "Extended C interop: batch-size crossover sweep (1..4096) and joint C+Go ThinLTO inlining",
+          "done": false,
+          "notes": "Planned expansion quantifying FFI amortization curves."
+        }
+      ]
+    },
+    {
+      "id": "dim4-concurrency",
+      "title": "6. Arena Dimension 4: Concurrency & Network (arena/concurrency/)",
+      "items": [
+        {
+          "id": "dim4-chan-pingpong",
+          "title": "chan_pingpong (Go + LLGo): unbuffered/buffered channel ping-pong (GOMAXPROCS=1 and N), goroutine fan-out, mutex/atomic contention",
+          "done": true,
+          "notes": "Measures coroutine park/wake latency, spawn/join cost, and lock contention."
+        },
+        {
+          "id": "dim4-http-server",
+          "title": "http_server (Go + LLGo): loopback net/http plaintext + JSON server with built-in Keep-Alive load generator (QPS, p50, p99)",
+          "done": true,
+          "notes": "Zero external dependencies; supports standalone --serve mode for wrk/oha."
+        }
+      ]
+    },
+    {
+      "id": "dim5-isa",
+      "title": "7. Arena Dimension 5: Hardware ISA & Extended Instructions (arena/isa/)",
+      "items": [
+        {
+          "id": "dim5-simd-autovec",
+          "title": "simd_autovec (Go + LLGo + C): pure-scalar dot_f64, dot_f32, saxpy_f32, sum_i32, ascii_upper audited by cmd/isa-audit",
+          "done": true,
+          "notes": "Verifies automatic NEON (arm64) and AVX2/SSE (amd64) vector emission without intrinsics."
+        },
+        {
+          "id": "dim5-hw-crypto-bits",
+          "title": "hw_crypto_bits (Go + LLGo + C): math.FMA, math/bits, hash/crc32 Castagnoli, crypto/sha256, crypto/aes GCM audited by cmd/isa-audit",
+          "done": true,
+          "notes": "Machine-checks FMA, CNT/POPCNT, CRC32, SHA256, and AES hardware instructions via objdump."
+        },
+        {
+          "id": "dim5-explicit-simd",
+          "title": "Explicit SIMD track: Go GOEXPERIMENT=simd (simd/archsimd) vs NEON/AVX2 C, Rust, Zig",
+          "done": false,
+          "notes": "Planned expansion tracking explicit portable SIMD vector codegen."
+        }
+      ]
+    }
+  ]
+}

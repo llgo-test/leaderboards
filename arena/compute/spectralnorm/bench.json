@@ -1,0 +1,9 @@
+{
+  "id": "spectralnorm",
+  "dimension": "compute",
+  "title": "Spectral Norm Eigenvalue Iteration",
+  "description": "Dense FP64 matrix-vector loops testing auto-vectorization and bounds-check elimination.",
+  "go_dir": ".",
+  "c_sources": ["c/main.c"],
+  "c_flags": ["-lm"]
+}

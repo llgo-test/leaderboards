@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "compiler_repo": "xgo-dev/llgo",
+  "zero_hack_policy_doc": "Idiomatic code only; strict IEEE-754 floating-point defaults; mandatory stdout checksum parity across compilers.",
+  "boards": [
+    {
+      "id": "related-post-gen",
+      "name": "Related Post Gen",
+      "tier": "T1",
+      "status": "ready",
+      "upstream_host": "github",
+      "upstream_repo": "zupat/related_post_gen",
+      "upstream_url": "https://github.com/zupat/related_post_gen",
+      "category": "compute-json",
+      "zero_hack_policy": true,
+      "entry_dir": "entries/related-post-gen",
+      "pinned_versions": {
+        "llgo": "v0.12.0"
+      },
+      "verification_gate": "Reuse upstream go/ and go_con/ sources verbatim; verify identical related_posts_go.json SHA-256 output against stock Go.",
+      "pr_url": "",
+      "notes": "Highest PR velocity multi-language board; bare-metal Ubuntu runner; compares Go, LLGo, Rust, Zig, C++ directly."
+    },
+    {
+      "id": "http-arena",
+      "name": "HttpArena",
+      "tier": "T1",
+      "status": "ready",
+      "upstream_host": "github",
+      "upstream_repo": "http-arena/HttpArena",
+      "upstream_url": "https://github.com/http-arena/HttpArena",
+      "category": "http-server",
+      "zero_hack_policy": true,
+      "entry_dir": "entries/http-arena",
+      "pinned_versions": {
+        "llgo": "v0.12.0"
+      },
+      "verification_gate": "Dockerized frameworks/llgo-stdlib server passing Http11Probe validation for /plaintext and /json.",
+      "pr_url": "",
+      "notes": "Active live successor to archived TechEmpower; head-to-head stdlib net/http comparison vs go-stdlib."
+    },
+    {
+      "id": "web-frameworks",
+      "name": "Web Frameworks Benchmark",
+      "tier": "T1",
+      "status": "planned",
+      "upstream_host": "github",
+      "upstream_repo": "the-benchmarker/web-frameworks",
+      "upstream_url": "https://github.com/the-benchmarker/web-frameworks",
+      "category": "http-server",
+      "zero_hack_policy": true,
+      "entry_dir": "",
+      "pinned_versions": {
+        "llgo": "v0.12.0"
+      },
+      "verification_gate": "Containerized llgo/nethttp implementing GET /, GET /user/:id, POST /user matching upstream contract.",
+      "pr_url": "",
+      "notes": "High-visibility web benchmark hosting 40+ Go frameworks; queued after related-post-gen and HttpArena."
+    },
+    {
+      "id": "kostya-benchmarks",
+      "name": "Kostya Benchmarks",
+      "tier": "T2",
+      "status": "planned",
+      "upstream_host": "github",
+      "upstream_repo": "kostya/benchmarks",
+      "upstream_url": "https://github.com/kostya/benchmarks",
+      "category": "compute-memory",
+      "zero_hack_policy": true,
+      "entry_dir": "",
+      "pinned_versions": {
+        "llgo": "v0.12.0"
+      },
+      "verification_gate": "Add *_go_llgo Makefile targets reusing upstream go/ sources across base64, brainfuck, json, matmul, primes.",
+      "pr_url": "",
+      "notes": "Explicit alternative-Go-compiler precedent (base64/Makefile already builds both go and gccgo)."
+    },
+    {
+      "id": "programming-language-benchmarks",
+      "name": "Programming Language Benchmarks",
+      "tier": "T2",
+      "status": "ready",
+      "upstream_host": "github",
+      "upstream_repo": "hanabi1224/Programming-Language-Benchmarks",
+      "upstream_url": "https://github.com/hanabi1224/Programming-Language-Benchmarks",
+      "category": "compute-multi",
+      "zero_hack_policy": true,
+      "entry_dir": "entries/programming-language-benchmarks",
+      "pinned_versions": {
+        "llgo": "v0.12.0"
+      },
+      "verification_gate": "Single bench_go_llgo.yaml mirroring bench_go_tinygo.yaml, reusing all 16 upstream Go entries with zero source duplication.",
+      "pr_url": "",
+      "notes": "Explicit TinyGo and Go-FFI YAML precedent; slower upstream merge cadence so tracked asynchronously."
+    },
+    {
+      "id": "languages",
+      "name": "Languages Benchmark",
+      "tier": "T2",
+      "status": "planned",
+      "upstream_host": "github",
+      "upstream_repo": "bddicken/languages",
+      "upstream_url": "https://github.com/bddicken/languages",
+      "category": "compute-micro",
+      "zero_hack_policy": true,
+      "entry_dir": "",
+      "pinned_versions": {
+        "llgo": "v0.12.0"
+      },
+      "verification_gate": "Add llgo build target reusing upstream go/ sources for loops, fibonacci, levenshtein.",
+      "pr_url": "",
+      "notes": "High social reach; alternative LLVM compiler precedent set by upstream PRs."
+    },
+    {
+      "id": "golang-benchmarks-sweet",
+      "name": "Go Official Benchmarks (sweet)",
+      "tier": "REF",
+      "status": "planned",
+      "upstream_host": "github",
+      "upstream_repo": "golang/benchmarks",
+      "upstream_url": "https://github.com/golang/benchmarks",
+      "category": "stdlib-applications",
+      "zero_hack_policy": true,
+      "entry_dir": "",
+      "pinned_versions": {
+        "llgo": "v0.12.0"
+      },
+      "verification_gate": "Self-hosted benchstat comparison of llgo vs go across unmodified sweet applications (esbuild, bleve, markdown, gopher-lua).",
+      "pr_url": "",
+      "notes": "Self-hosted reference suite extending llgo-test/benchmarks rather than an external PR board."
+    }
+  ],
+  "archived_exclusions": [
+    {
+      "id": "techempower-framework-benchmarks",
+      "name": "TechEmpower FrameworkBenchmarks",
+      "upstream_repo": "TechEmpower/FrameworkBenchmarks",
+      "upstream_url": "https://github.com/TechEmpower/FrameworkBenchmarks",
+      "excluded_since": "2026-03-24",
+      "reason": "Upstream repository archived on 2026-03-24; replaced by HttpArena and the-benchmarker/web-frameworks plus self-hosted arena/concurrency/http_server."
+    },
+    {
+      "id": "one-billion-row-challenge",
+      "name": "One Billion Row Challenge (1BRC)",
+      "upstream_repo": "gunnarmorling/1brc",
+      "upstream_url": "https://github.com/gunnarmorling/1brc",
+      "excluded_since": "2024-08-20",
+      "reason": "Official challenge closed and restricted to Java implementations."
+    },
+    {
+      "id": "regex-benchmark",
+      "name": "Regex Benchmark",
+      "upstream_repo": "mariomka/regex-benchmark",
+      "upstream_url": "https://github.com/mariomka/regex-benchmark",
+      "excluded_since": "2024-04-12",
+      "reason": "Upstream repository archived on 2024-04-12."
+    },
+    {
+      "id": "debian-benchmarksgame",
+      "name": "Debian Benchmarks Game",
+      "upstream_repo": "salsa.debian.org/benchmarksgame-team/benchmarksgame",
+      "upstream_url": "https://salsa.debian.org/benchmarksgame-team/benchmarksgame",
+      "excluded_since": "2026-01-01",
+      "reason": "Restrictive curation policy that dropped alternative Go compilers (gccgo); classic kernels (nbody, spectralnorm, binarytrees) are mirrored in arena/compute/ instead."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "hw_crypto_bits",
+  "dimension": "isa",
+  "title": "Hardware FMA, Bitmanip, CRC32C, SHA-256 & AES-GCM",
+  "description": "Exercises math.FMA, math/bits, hash/crc32 Castagnoli, crypto/sha256, and crypto/aes GCM audited by cmd/isa-audit.",
+  "go_dir": ".",
+  "c_sources": ["c/main.c"],
+  "c_flags": ["-lm"]
+}

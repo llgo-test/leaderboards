@@ -1,0 +1,8 @@
+{
+  "display_name": "llgo-stdlib",
+  "language": "Go",
+  "compiler": "LLGo v0.12.0",
+  "type": "realistic",
+  "engine": "net/http",
+  "description": "Unmodified Go standard library net/http server compiled with LLGo (-O2)."
+}

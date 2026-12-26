@@ -1,0 +1,70 @@
+# Mirror of bench/bench_go_llgo.yaml for hanabi1224/Programming-Language-Benchmarks.
+# Modeled directly after upstream bench/bench_go_tinygo.yaml; reuses all upstream Go sources.
+lang: go
+compiler: llgo
+compiler_version: v0.12.0
+problems:
+  - name: helloworld
+    source:
+      - 1.go
+  - name: binarytrees
+    source:
+      - 1.go
+      - 2.go
+  - name: coro-prime-sieve
+    source:
+      - 1.go
+  - name: edigits
+    source:
+      - 1.go
+  - name: fannkuch-redux
+    source:
+      - 1.go
+  - name: fasta
+    source:
+      - 1.go
+  - name: http-server
+    source:
+      - 1.go
+  - name: json-serde
+    source:
+      - 1.go
+  - name: knucleotide
+    source:
+      - 1.go
+  - name: lru
+    source:
+      - 1.go
+  - name: mandelbrot
+    source:
+      - 1.go
+  - name: merkletrees
+    source:
+      - 1.go
+  - name: nbody
+    source:
+      - 1.go
+  - name: nsieve
+    source:
+      - 1.go
+  - name: pidigits
+    source:
+      - 1.go
+  - name: spectral-norm
+    source:
+      - 1.go
+
+compiler_version_command: llgo version
+compiler_version_regex:
+runtime_version_parameter:
+runtime_version_regex:
+source_rename_to: app.go
+environments:
+  - os: linux
+    compiler: llgo
+    version: v0.12.0
+    docker: ghcr.io/xgo-dev/llgo:v0.12.0
+    include_sub_dir: true
+    build: llgo build -O2 -o app app.go
+    out_dir: .
+    run_cmd: ./app

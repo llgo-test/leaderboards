@@ -1,0 +1,33 @@
+name: Daily Upstream Monitor
+
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Run upstream leaderboard monitor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: go run ./cmd/lbctl monitor --json-out monitor_report.json
+
+      - name: Upload monitor report
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitor-report
+          path: monitor_report.json
+          retention-days: 14

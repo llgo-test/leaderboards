@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "id": "autovec-dot-f64",
+      "benchmark": "simd_autovec",
+      "feature": "SIMD FP64 Auto-Vectorization",
+      "symbol_regex": "(dotAutoVecF64|dot_autovec_f64)",
+      "amd64": {
+        "require_any": [
+          "\\bv?fmadd[0-9]+pd\\b",
+          "\\bv?mulpd\\b",
+          "\\bv?addpd\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 2
+      },
+      "arm64": {
+        "require_any": [
+          "\\bfmla\\.2d\\b",
+          "\\bfmul\\.2d\\b",
+          "\\bfadd\\.2d\\b",
+          "\\bfmla\\s+v[0-9]+\\.2d\\b",
+          "\\bfmul\\s+v[0-9]+\\.2d\\b",
+          "\\bfadd\\s+v[0-9]+\\.2d\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 2
+      }
+    },
+    {
+      "id": "autovec-dot-f32",
+      "benchmark": "simd_autovec",
+      "feature": "SIMD FP32 Auto-Vectorization",
+      "symbol_regex": "(dotAutoVecF32|dot_autovec_f32)",
+      "amd64": {
+        "require_any": [
+          "\\bv?fmadd[0-9]+ps\\b",
+          "\\bv?mulps\\b",
+          "\\bv?addps\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 2
+      },
+      "arm64": {
+        "require_any": [
+          "\\bfmla\\.4s\\b",
+          "\\bfmul\\.4s\\b",
+          "\\bfadd\\.4s\\b",
+          "\\bfmla\\s+v[0-9]+\\.4s\\b",
+          "\\bfmul\\s+v[0-9]+\\.4s\\b",
+          "\\bfadd\\s+v[0-9]+\\.4s\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 2
+      }
+    },
+    {
+      "id": "autovec-saxpy-f32",
+      "benchmark": "simd_autovec",
+      "feature": "SIMD SAXPY FP32 Auto-Vectorization",
+      "symbol_regex": "(saxpyAutoVecF32|saxpy_autovec_f32)",
+      "amd64": {
+        "require_any": [
+          "\\bv?fmadd[0-9]+ps\\b",
+          "\\bv?mulps\\b",
+          "\\bv?addps\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 2
+      },
+      "arm64": {
+        "require_any": [
+          "\\bfmla\\.4s\\b",
+          "\\bfmul\\.4s\\b",
+          "\\bfadd\\.4s\\b",
+          "\\bfmla\\s+v[0-9]+\\.4s\\b",
+          "\\bfmul\\s+v[0-9]+\\.4s\\b",
+          "\\bfadd\\s+v[0-9]+\\.4s\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 2
+      }
+    },
+    {
+      "id": "autovec-sum-i32",
+      "benchmark": "simd_autovec",
+      "feature": "SIMD Int32 Sum Auto-Vectorization",
+      "symbol_regex": "(sumAutoVecI32|sum_autovec_i32)",
+      "amd64": {
+        "require_any": [
+          "\\bv?paddd\\b",
+          "\\bv?paddq\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      },
+      "arm64": {
+        "require_any": [
+          "\\badd\\.4s\\b",
+          "\\baddv\\.4s\\b",
+          "\\badd\\s+v[0-9]+\\.4s\\b",
+          "\\bsaddw2?\\s+v[0-9]+\\.2d\\b",
+          "\\bsadalp\\s+v[0-9]+\\.2d\\b",
+          "\\baddv\\s+s[0-9]+,\\s*v[0-9]+\\.4s\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      }
+    },
+    {
+      "id": "autovec-ascii-upper",
+      "benchmark": "simd_autovec",
+      "feature": "SIMD Byte Scan / ASCII Uppercase Auto-Vectorization",
+      "symbol_regex": "(asciiUpperAutoVec|ascii_upper_autovec)",
+      "amd64": {
+        "require_any": [
+          "\\bv?pcmp(eq|gt)b\\b",
+          "\\bv?psubb\\b",
+          "\\bv?paddb\\b",
+          "\\bv?pblendvb\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      },
+      "arm64": {
+        "require_any": [
+          "\\bcm(hs|hi|lo|ls|eq|gt)\\.16b\\b",
+          "\\b(bif|bsl|bit|add|sub)\\.16b\\b",
+          "\\bcm(hs|hi|lo|ls|eq|gt)\\s+v[0-9]+\\.16b\\b",
+          "\\b(bif|bsl|bit|add|sub)\\s+v[0-9]+\\.16b\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      }
+    },
+    {
+      "id": "hw-fma",
+      "benchmark": "hw_crypto_bits",
+      "feature": "Hardware Fused Multiply-Add (FMA)",
+      "symbol_regex": "(hwFMALoop|hw_fma_loop)",
+      "amd64": {
+        "require_any": [
+          "\\bv?fmadd[0-9]+sd\\b"
+        ],
+        "forbid_any": [
+          "\\bcallq?\\s+.*math\\.FMA\\b"
+        ],
+        "min_matches": 1
+      },
+      "arm64": {
+        "require_any": [
+          "\\bfmadd\\s+d[0-9]+\\b"
+        ],
+        "forbid_any": [
+          "\\bbl\\s+.*math\\.FMA\\b"
+        ],
+        "min_matches": 1
+      }
+    },
+    {
+      "id": "hw-bits-popcnt",
+      "benchmark": "hw_crypto_bits",
+      "feature": "Hardware Bitmanip (POPCNT/CNT, CLZ/LZCNT, RBIT/TZCNT)",
+      "symbol_regex": "(hwBitsLoop|hw_bits_loop)",
+      "amd64": {
+        "require_any": [
+          "\\bpopcntq?\\b",
+          "\\b(lzcnt|bsr|tzcnt|bsf)q?\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 2
+      },
+      "arm64": {
+        "require_any": [
+          "\\bcnt\\.(8b|16b)\\b",
+          "\\bcnt\\s+v[0-9]+\\.(8b|16b)\\b",
+          "\\bclz\\s+x[0-9]+\\b",
+          "\\brbit\\s+x[0-9]+\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 2
+      }
+    },
+    {
+      "id": "hw-crc32c",
+      "benchmark": "hw_crypto_bits",
+      "feature": "Hardware CRC32C (Castagnoli)",
+      "symbol_regex": "(castagnoliSSE42|castagnoliUpdate|crc32.*Arm64|crc32.*SSE42|hw_crc32c)",
+      "amd64": {
+        "require_any": [
+          "\\bcrc32[bwlq]?\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      },
+      "arm64": {
+        "require_any": [
+          "\\bcrc32c[bhwx]\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      }
+    },
+    {
+      "id": "hw-sha256",
+      "benchmark": "hw_crypto_bits",
+      "feature": "Hardware SHA-256",
+      "symbol_regex": "(sha256.*block(Arm64|SHA|AVX2|AMD64)|sha256.*blockGeneric|hw_sha256)",
+      "amd64": {
+        "require_any": [
+          "\\bsha256rnds2\\b",
+          "\\bvpaddd\\b",
+          "\\brorx\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      },
+      "arm64": {
+        "require_any": [
+          "\\bsha256h2?\\b",
+          "\\bsha256su[01]\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      }
+    },
+    {
+      "id": "hw-aes-gcm",
+      "benchmark": "hw_crypto_bits",
+      "feature": "Hardware AES / GCM",
+      "symbol_regex": "(aes.*encryptBlock(Asm|Arm64|AMD64)|gcmAes(Enc|Dec|Data)|aes.*Encrypt|hw_aes)",
+      "amd64": {
+        "require_any": [
+          "\\bv?aesenc\\b",
+          "\\bv?pclmulqdq\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      },
+      "arm64": {
+        "require_any": [
+          "\\baese\\b",
+          "\\baesmc\\b",
+          "\\bpmull2?\\b"
+        ],
+        "forbid_any": [],
+        "min_matches": 1
+      }
+    }
+  ]
+}

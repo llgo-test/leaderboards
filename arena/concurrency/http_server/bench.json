@@ -1,0 +1,7 @@
+{
+  "id": "http_server",
+  "dimension": "concurrency",
+  "title": "Loopback net/http Plaintext & JSON Server",
+  "description": "Real loopback HTTP/1.1 net/http server with built-in Keep-Alive multi-worker loadgen reporting QPS, p50, and p99 latency.",
+  "go_dir": "."
+}

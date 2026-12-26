@@ -1,0 +1,7 @@
+{
+  "id": "json_gzip",
+  "dimension": "compute",
+  "title": "Stdlib encoding/json + compress/gzip Round-Trip",
+  "description": "Real-world Go stdlib JSON marshal/unmarshal and gzip compress/decompress loop.",
+  "go_dir": "."
+}
