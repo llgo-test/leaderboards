@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/xgo-dev/llgo-leaderboards/internal/bench"
-	"github.com/xgo-dev/llgo-leaderboards/internal/isa"
+	"github.com/llgo-test/leaderboards/internal/bench"
+	"github.com/llgo-test/leaderboards/internal/isa"
 )
 
 func main() {

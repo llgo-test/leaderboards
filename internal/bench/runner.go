@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xgo-dev/llgo-leaderboards/internal/registry"
+	"github.com/llgo-test/leaderboards/internal/registry"
 )
 
 // DiscoverSpecs scans arena/ under root for bench.json files.

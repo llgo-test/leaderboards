@@ -1,3 +1,3 @@
-module github.com/xgo-dev/llgo-leaderboards
+module github.com/llgo-test/leaderboards
 
 go 1.24

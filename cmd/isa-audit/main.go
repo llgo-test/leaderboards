@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/xgo-dev/llgo-leaderboards/internal/isa"
-	"github.com/xgo-dev/llgo-leaderboards/internal/registry"
+	"github.com/llgo-test/leaderboards/internal/isa"
+	"github.com/llgo-test/leaderboards/internal/registry"
 )
 
 type multiFlag []string

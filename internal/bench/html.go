@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/xgo-dev/llgo-leaderboards/internal/isa"
+	"github.com/llgo-test/leaderboards/internal/isa"
 )
 
 type htmlPayload struct {

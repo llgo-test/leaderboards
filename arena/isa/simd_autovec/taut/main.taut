@@ -1,0 +1,380 @@
+import std.os.io as io
+import std.os.env as env
+import std.time as time
+import std.text as text
+import std.ffi as ffi
+
+fn hex_digit(n UInt64) Text {
+    match n {
+        0 => "0"
+        1 => "1"
+        2 => "2"
+        3 => "3"
+        4 => "4"
+        5 => "5"
+        6 => "6"
+        7 => "7"
+        8 => "8"
+        9 => "9"
+        10 => "a"
+        11 => "b"
+        12 => "c"
+        13 => "d"
+        14 => "e"
+        _ => "f"
+    }
+}
+
+fn fmt_hex16(v UInt64) Text {
+    var out = ""
+    var shift UInt64 = 60
+    var i = 0
+    while i < 16 {
+        let nib = (v >> shift) & 15
+        out = out ++ hex_digit(nib)
+        if shift >= 4 {
+            shift = shift - 4
+        }
+        i += 1
+    }
+    out
+}
+
+pure fn zeros_f64(n Int) List[Float]
+    requires n >= 0 && n <= 1048576
+    ensures len(result) == n
+{
+    var out List[Float] = []
+    var i = 0
+    while i < n
+        invariant i >= 0 && i <= n && len(out) == i
+    {
+        out.push(0.0)
+        i += 1
+    }
+    out
+}
+
+pure fn zeros_f32(n Int) List[Float32]
+    requires n >= 0 && n <= 1048576
+    ensures len(result) == n
+{
+    var out List[Float32] = []
+    var i = 0
+    while i < n
+        invariant i >= 0 && i <= n && len(out) == i
+    {
+        out.push(0.0f32)
+        i += 1
+    }
+    out
+}
+
+pure fn zeros_i32(n Int) List[Int32]
+    requires n >= 0 && n <= 1048576
+    ensures len(result) == n
+{
+    var out List[Int32] = []
+    var i = 0
+    while i < n
+        invariant i >= 0 && i <= n && len(out) == i
+    {
+        out.push(0.as!(Int32))
+        i += 1
+    }
+    out
+}
+
+pure fn zeros_u8(n Int) List[UInt8]
+    requires n >= 0 && n <= 1048576
+    ensures len(result) == n
+{
+    var out List[UInt8] = []
+    var i = 0
+    while i < n
+        invariant i >= 0 && i <= n && len(out) == i
+    {
+        out.push(0.as!(UInt8))
+        i += 1
+    }
+    out
+}
+
+@ffi.export("dot_autovec_f64")
+pub pure fn dot_autovec_f64(a List[Float], b List[Float], off Int, n Int) Float
+    requires off >= 0 && off <= 16
+    requires n >= 0 && n <= 1048576
+    requires len(a) >= off + n && len(b) >= off + n
+{
+    var s0 = 0.0
+    var s1 = 0.0
+    var s2 = 0.0
+    var s3 = 0.0
+    var i = 0
+    while i + 3 < n
+        invariant i >= 0 && i <= n && len(a) >= off + n && len(b) >= off + n
+    {
+        let base = off + i
+        s0 += a[base] * b[base]
+        s1 += a[base + 1] * b[base + 1]
+        s2 += a[base + 2] * b[base + 2]
+        s3 += a[base + 3] * b[base + 3]
+        i += 4
+    }
+    while i < n
+        invariant i >= 0 && i <= n && len(a) >= off + n && len(b) >= off + n
+    {
+        s0 += a[off + i] * b[off + i]
+        i += 1
+    }
+    (s0 + s1) + (s2 + s3)
+}
+
+@ffi.export("dot_autovec_f32")
+pub pure fn dot_autovec_f32(a List[Float32], b List[Float32], off Int, n Int) Float32
+    requires off >= 0 && off <= 16
+    requires n >= 0 && n <= 1048576
+    requires len(a) >= off + n && len(b) >= off + n
+{
+    var s0 Float32 = 0.0f32
+    var s1 Float32 = 0.0f32
+    var s2 Float32 = 0.0f32
+    var s3 Float32 = 0.0f32
+    var i = 0
+    while i + 3 < n
+        invariant i >= 0 && i <= n && len(a) >= off + n && len(b) >= off + n
+    {
+        let base = off + i
+        s0 = s0 + a[base] * b[base]
+        s1 = s1 + a[base + 1] * b[base + 1]
+        s2 = s2 + a[base + 2] * b[base + 2]
+        s3 = s3 + a[base + 3] * b[base + 3]
+        i += 4
+    }
+    while i < n
+        invariant i >= 0 && i <= n && len(a) >= off + n && len(b) >= off + n
+    {
+        s0 = s0 + a[off + i] * b[off + i]
+        i += 1
+    }
+    (s0 + s1) + (s2 + s3)
+}
+
+@ffi.export("saxpy_autovec_f32")
+pub pure fn saxpy_autovec_f32(alpha Float32, x List[Float32], inout y List[Float32], n Int)
+    requires n >= 0 && n <= 1048576
+    requires len(x) >= n && len(y) == n
+    ensures len(y) == n
+{
+    var i = 0
+    while i < n
+        invariant i >= 0 && i <= n && len(x) >= n && len(y) == n
+    {
+        y[i] = alpha * x[i] + y[i]
+        i += 1
+    }
+}
+
+@ffi.export("sum_autovec_i32")
+pub pure fn sum_autovec_i32(a List[Int32], off Int, n Int) Int32
+    requires off >= 0 && off <= 16
+    requires n >= 0 && n <= 1048576
+    requires len(a) >= off + n
+{
+    var s0 Int32 = 0.as!(Int32)
+    var s1 Int32 = 0.as!(Int32)
+    var s2 Int32 = 0.as!(Int32)
+    var s3 Int32 = 0.as!(Int32)
+    var i = 0
+    while i + 3 < n
+        invariant i >= 0 && i <= n && len(a) >= off + n
+    {
+        let base = off + i
+        wrapping {
+            s0 = s0 + a[base]
+            s1 = s1 + a[base + 1]
+            s2 = s2 + a[base + 2]
+            s3 = s3 + a[base + 3]
+        }
+        i += 4
+    }
+    while i < n
+        invariant i >= 0 && i <= n && len(a) >= off + n
+    {
+        wrapping {
+            s0 = s0 + a[off + i]
+        }
+        i += 1
+    }
+    wrapping {
+        (s0 + s1) + (s2 + s3)
+    }
+}
+
+@ffi.export("ascii_upper_autovec")
+pub pure fn ascii_upper_autovec(inout dst List[UInt8], src List[UInt8], off Int, n Int) Int
+    requires off >= 0 && off <= 16
+    requires n >= 0 && n <= 1048576
+    requires len(src) >= off + n && len(dst) == n
+    ensures len(dst) == n
+{
+    var changed = 0
+    var i = 0
+    while i < n
+        invariant i >= 0 && i <= n && len(src) >= off + n && len(dst) == n && changed >= 0 && changed <= i
+    {
+        let c = src[off + i]
+        if c >= 97 && c <= 122 {
+            dst[i] = (c.as(Int) - 32).as!(UInt8)
+            changed += 1
+        } else {
+            dst[i] = c
+        }
+        i += 1
+    }
+    changed
+}
+
+fn main() {
+    let vec_n = 16384
+    let i32_n = 65536
+    let byte_n = 65536
+    let pad = 16
+    var iters = 4000
+    if let Some(q) = env.Env.get("BENCH_QUICK") {
+        if q == "1" {
+            iters = 600
+        }
+    }
+
+    var af64 = zeros_f64(vec_n + pad)
+    var bf64 = zeros_f64(vec_n + pad)
+    var af32 = zeros_f32(vec_n + pad)
+    var bf32 = zeros_f32(vec_n + pad)
+    var xf32 = zeros_f32(vec_n)
+    var yf32 = zeros_f32(vec_n)
+
+    var i = 0
+    while i < vec_n + pad
+        invariant i >= 0 && i <= vec_n + pad && len(af64) == vec_n + pad && len(bf64) == vec_n + pad && len(af32) == vec_n + pad && len(bf32) == vec_n + pad
+    {
+        af64[i] = 0.5 + ((i & 7).as(Float)) * 0.25
+        bf64[i] = 1.0 + (((i * 3) & 7).as(Float)) * 0.125
+        af32[i] = (0.5 + ((i & 3).as(Float)) * 0.25).as!(Float32)
+        bf32[i] = (0.5 + (((i * 3) & 3).as(Float)) * 0.25).as!(Float32)
+        i += 1
+    }
+    var j = 0
+    while j < vec_n
+        invariant j >= 0 && j <= vec_n && len(xf32) == vec_n && len(yf32) == vec_n
+    {
+        xf32[j] = (0.25 + ((j & 3).as(Float)) * 0.25).as!(Float32)
+        yf32[j] = ((j & 7).as(Float)).as!(Float32)
+        j += 1
+    }
+
+    var ints = zeros_i32(i32_n + pad)
+    var ii = 0
+    while ii < i32_n + pad
+        invariant ii >= 0 && ii <= i32_n + pad && len(ints) == i32_n + pad
+    {
+        ints[ii] = (((ii * 13) & 127) - 64).as!(Int32)
+        ii += 1
+    }
+
+    var src_b = zeros_u8(byte_n + pad)
+    var dst_b = zeros_u8(byte_n)
+    var bi = 0
+    while bi < byte_n + pad
+        invariant bi >= 0 && bi <= byte_n + pad && len(src_b) == byte_n + pad
+    {
+        src_b[bi] = (65 + (bi % 58)).as!(UInt8)
+        bi += 1
+    }
+
+    // 1. FP64 dot product
+    let t0 = time.monotonic_ns()
+    var sum_f64 = 0.0
+    var k = 0
+    while k < iters
+        invariant k >= 0 && k <= iters && len(af64) == vec_n + pad && len(bf64) == vec_n + pad
+    {
+        let off = k & 7
+        sum_f64 += dot_autovec_f64(af64, bf64, off, vec_n)
+        k += 1
+    }
+    let d_dot64 = time.monotonic_ns() - t0
+    let c_dot64 = sum_f64.to_bits().wrapping_as(UInt64)
+    io.println("RESULT dot_f64 checksum=" ++ fmt_hex16(c_dot64) ++ " ops=" ++ text.from_int(iters * vec_n) ++ " elapsed_ns=" ++ text.from_int(d_dot64))
+
+    // 2. FP32 dot product
+    let t1 = time.monotonic_ns()
+    var sum_f32 UInt64 = 0
+    var k2 = 0
+    while k2 < iters
+        invariant k2 >= 0 && k2 <= iters && len(af32) == vec_n + pad && len(bf32) == vec_n + pad
+    {
+        let off = k2 & 7
+        let d32 = dot_autovec_f32(af32, bf32, off, vec_n)
+        wrapping {
+            sum_f32 = sum_f32 + (d32.to_bits().wrapping_as(UInt64) & 0xFFFFFFFF)
+        }
+        k2 += 1
+    }
+    let d_dot32 = time.monotonic_ns() - t1
+    let c_dot32 = sum_f32
+    io.println("RESULT dot_f32 checksum=" ++ fmt_hex16(c_dot32) ++ " ops=" ++ text.from_int(iters * vec_n) ++ " elapsed_ns=" ++ text.from_int(d_dot32))
+
+    // 3. SAXPY FP32
+    let sax_iters = iters / 4
+    let t2 = time.monotonic_ns()
+    var k3 = 0
+    while k3 < sax_iters
+        invariant k3 >= 0 && k3 <= sax_iters && len(xf32) == vec_n && len(yf32) == vec_n
+    {
+        saxpy_autovec_f32(0.5f32, xf32, yf32, vec_n)
+        k3 += 1
+    }
+    let d_saxpy = time.monotonic_ns() - t2
+    let c_saxpy = (yf32[0].to_bits().wrapping_as(UInt64) & 0xFFFFFFFF) ^ ((yf32[vec_n - 1].to_bits().wrapping_as(UInt64) & 0xFFFFFFFF) << 32)
+    io.println("RESULT saxpy_f32 checksum=" ++ fmt_hex16(c_saxpy) ++ " ops=" ++ text.from_int(sax_iters * vec_n) ++ " elapsed_ns=" ++ text.from_int(d_saxpy))
+
+    // 4. Int32 sum reduction
+    let t3 = time.monotonic_ns()
+    var sum_i Int32 = 0.as!(Int32)
+    var k4 = 0
+    while k4 < iters
+        invariant k4 >= 0 && k4 <= iters && len(ints) == i32_n + pad
+    {
+        let off = k4 & 7
+        wrapping {
+            sum_i = sum_i + sum_autovec_i32(ints, off, i32_n)
+        }
+        k4 += 1
+    }
+    let d_sumi = time.monotonic_ns() - t3
+    let c_sumi = sum_i.wrapping_as(UInt32).as(UInt64)
+    io.println("RESULT sum_i32 checksum=" ++ fmt_hex16(c_sumi) ++ " ops=" ++ text.from_int(iters * i32_n) ++ " elapsed_ns=" ++ text.from_int(d_sumi))
+
+    // 5. Byte scan / ASCII uppercase
+    let asc_iters = iters / 2
+    let t4 = time.monotonic_ns()
+    var total_changed UInt64 = 0
+    var k5 = 0
+    while k5 < asc_iters
+        invariant k5 >= 0 && k5 <= asc_iters && len(src_b) == byte_n + pad && len(dst_b) == byte_n
+    {
+        let off = k5 & 7
+        let ch = ascii_upper_autovec(dst_b, src_b, off, byte_n)
+        wrapping {
+            total_changed = total_changed + ch.as!(UInt64)
+        }
+        k5 += 1
+    }
+    let d_ascii = time.monotonic_ns() - t4
+    let c_ascii = total_changed ^ dst_b[0].as(UInt64) ^ (dst_b[byte_n - 1].as(UInt64) << 8)
+    io.println("RESULT ascii_upper checksum=" ++ fmt_hex16(c_ascii) ++ " ops=" ++ text.from_int(asc_iters * byte_n) ++ " elapsed_ns=" ++ text.from_int(d_ascii))
+
+    let combined = c_dot64 ^ c_dot32 ^ c_saxpy ^ c_sumi ^ c_ascii
+    io.println("CHECKSUM " ++ fmt_hex16(combined))
+}

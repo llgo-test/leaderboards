@@ -5,121 +5,94 @@ import std.time as time
 import std.math as math
 import std.text as text
 
-const PI Float = 3.141592653589793
-const SOLAR_MASS Float = 4.0 * PI * PI
+const NBODY_PI Float = 3.141592653589793
+const SOLAR_MASS Float = 4.0 * NBODY_PI * NBODY_PI
 const DAYS_PER_YR Float = 365.24
 
-record System {
-    x    List[Float]
-    y    List[Float]
-    z    List[Float]
-    vx   List[Float]
-    vy   List[Float]
-    vz   List[Float]
-    mass List[Float]
-}
-
-fn init_bodies() System {
-    var x = [0.0, 4.84143144246472090e+00, 8.34336671824457987e+00, 1.28943695621391310e+01, 1.53796971148509165e+01]
-    var y = [0.0, -1.16032004402742839e+00, 4.12479856412430479e+00, -1.51111514016986312e+01, -2.59193146099879641e+01]
-    var z = [0.0, -1.03622044471123109e-01, -4.03523417114321381e-01, -2.23307578892655734e-01, 1.79258772950371181e-01]
-    var vx = [
-        0.0,
-        1.66007664274403694e-03 * DAYS_PER_YR,
-        -2.76742510726862411e-03 * DAYS_PER_YR,
-        2.96460137564761618e-03 * DAYS_PER_YR,
-        2.68067772490389322e-03 * DAYS_PER_YR,
-    ]
-    var vy = [
-        0.0,
-        7.69901118419740425e-03 * DAYS_PER_YR,
-        4.99852801234917238e-03 * DAYS_PER_YR,
-        2.37847173959480950e-03 * DAYS_PER_YR,
-        1.62824170038242295e-03 * DAYS_PER_YR,
-    ]
-    var vz = [
-        0.0,
-        -6.90460016972063023e-05 * DAYS_PER_YR,
-        2.30417297573763929e-05 * DAYS_PER_YR,
-        -2.96589568540237556e-05 * DAYS_PER_YR,
-        -9.51592254519715870e-05 * DAYS_PER_YR,
-    ]
-    var mass = [
-        SOLAR_MASS,
-        9.54791938424326609e-04 * SOLAR_MASS,
-        2.85885980666130812e-04 * SOLAR_MASS,
-        4.36624404335156298e-05 * SOLAR_MASS,
-        5.15138902046611451e-05 * SOLAR_MASS,
-    ]
-
-    var px = 0.0
-    var py = 0.0
-    var pz = 0.0
+pure fn advance(
+    inout x List[Float],
+    inout y List[Float],
+    inout z List[Float],
+    inout vx List[Float],
+    inout vy List[Float],
+    inout vz List[Float],
+    mass List[Float],
+    dt Float,
+)
+    requires len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5 && len(mass) == 5
+    ensures len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5
+{
     var i = 0
-    while i < 5 {
-        px = px + vx[i] * mass[i]
-        py = py + vy[i] * mass[i]
-        pz = pz + vz[i] * mass[i]
-        i = i + 1
-    }
-    vx[0] = -px / SOLAR_MASS
-    vy[0] = -py / SOLAR_MASS
-    vz[0] = -pz / SOLAR_MASS
-
-    System { x = x, y = y, z = z, vx = vx, vy = vy, vz = vz, mass = mass }
-}
-
-fn advance(inout s System, dt Float) {
-    var i = 0
-    while i < 5 {
+    while i < 5
+        invariant i >= 0 && i <= 5 && len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5 && len(mass) == 5
+    {
+        let xi = x[i]
+        let yi = y[i]
+        let zi = z[i]
+        let mi = mass[i]
+        var vxi = vx[i]
+        var vyi = vy[i]
+        var vzi = vz[i]
         var j = i + 1
-        while j < 5 {
-            let dx = s.x[i] - s.x[j]
-            let dy = s.y[i] - s.y[j]
-            let dz = s.z[i] - s.z[j]
+        while j < 5
+            invariant j >= i + 1 && j <= 5 && len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5 && len(mass) == 5
+        {
+            let dx = xi - x[j]
+            let dy = yi - y[j]
+            let dz = zi - z[j]
             let d2 = dx * dx + dy * dy + dz * dz
             let mag = dt / (d2 * math.sqrt_nonnegative_float(d2))
 
-            let mj = s.mass[j]
-            let mi = s.mass[i]
-            s.vx[i] = s.vx[i] - dx * mj * mag
-            s.vy[i] = s.vy[i] - dy * mj * mag
-            s.vz[i] = s.vz[i] - dz * mj * mag
-            s.vx[j] = s.vx[j] + dx * mi * mag
-            s.vy[j] = s.vy[j] + dy * mi * mag
-            s.vz[j] = s.vz[j] + dz * mi * mag
-            j = j + 1
+            let mj = mass[j]
+            vxi -= dx * mj * mag
+            vyi -= dy * mj * mag
+            vzi -= dz * mj * mag
+            vx[j] = vx[j] + dx * mi * mag
+            vy[j] = vy[j] + dy * mi * mag
+            vz[j] = vz[j] + dz * mi * mag
+            j += 1
         }
-        i = i + 1
+        vx[i] = vxi
+        vy[i] = vyi
+        vz[i] = vzi
+        i += 1
     }
     var k = 0
-    while k < 5 {
-        s.x[k] = s.x[k] + dt * s.vx[k]
-        s.y[k] = s.y[k] + dt * s.vy[k]
-        s.z[k] = s.z[k] + dt * s.vz[k]
-        k = k + 1
+    while k < 5
+        invariant k >= 0 && k <= 5 && len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5
+    {
+        x[k] = x[k] + dt * vx[k]
+        y[k] = y[k] + dt * vy[k]
+        z[k] = z[k] + dt * vz[k]
+        k += 1
     }
 }
 
-fn energy(s System) Float {
+pure fn energy(x List[Float], y List[Float], z List[Float], vx List[Float], vy List[Float], vz List[Float], mass List[Float]) Float
+    requires len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5 && len(mass) == 5
+{
     var e = 0.0
     var i = 0
-    while i < 5 {
-        let mi = s.mass[i]
-        let vxi = s.vx[i]
-        let vyi = s.vy[i]
-        let vzi = s.vz[i]
-        e = e + 0.5 * mi * (vxi * vxi + vyi * vyi + vzi * vzi)
+    while i < 5
+        invariant i >= 0 && i <= 5 && len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5 && len(mass) == 5
+    {
+        let mi = mass[i]
+        let vxi = vx[i]
+        let vyi = vy[i]
+        let vzi = vz[i]
+        e += 0.5 * mi * (vxi * vxi + vyi * vyi + vzi * vzi)
         var j = i + 1
-        while j < 5 {
-            let dx = s.x[i] - s.x[j]
-            let dy = s.y[i] - s.y[j]
-            let dz = s.z[i] - s.z[j]
+        while j < 5
+            invariant j >= i + 1 && j <= 5 && len(x) == 5 && len(y) == 5 && len(z) == 5 && len(mass) == 5
+        {
+            let dx = x[i] - x[j]
+            let dy = y[i] - y[j]
+            let dz = z[i] - z[j]
             let dist = math.sqrt_nonnegative_float(dx * dx + dy * dy + dz * dz)
-            e = e - (mi * s.mass[j]) / dist
-            j = j + 1
+            e -= (mi * mass[j]) / dist
+            j += 1
         }
-        i = i + 1
+        i += 1
     }
     e
 }
@@ -157,16 +130,65 @@ fn main() {
         }
     }
 
-    var sys = init_bodies()
-    let e0 = energy(sys)
+    var x = [0.0, 4.84143144246472090e+00, 8.34336671824457987e+00, 1.28943695621391310e+01, 1.53796971148509165e+01]
+    var y = [0.0, -1.16032004402742839e+00, 4.12479856412430479e+00, -1.51111514016986312e+01, -2.59193146099879641e+01]
+    var z = [0.0, -1.03622044471123109e-01, -4.03523417114321381e-01, -2.23307578892655734e-01, 1.79258772950371181e-01]
+    var vx = [
+        0.0,
+        1.66007664274403694e-03 * DAYS_PER_YR,
+        -2.76742510726862411e-03 * DAYS_PER_YR,
+        2.96460137564761618e-03 * DAYS_PER_YR,
+        2.68067772490389322e-03 * DAYS_PER_YR,
+    ]
+    var vy = [
+        0.0,
+        7.69901118419740425e-03 * DAYS_PER_YR,
+        4.99852801234917238e-03 * DAYS_PER_YR,
+        2.37847173959480950e-03 * DAYS_PER_YR,
+        1.62824170038242295e-03 * DAYS_PER_YR,
+    ]
+    var vz = [
+        0.0,
+        -6.90460016972063023e-05 * DAYS_PER_YR,
+        2.30417297573763929e-05 * DAYS_PER_YR,
+        -2.96589568540237556e-05 * DAYS_PER_YR,
+        -9.51592254519715870e-05 * DAYS_PER_YR,
+    ]
+    let mass = [
+        SOLAR_MASS,
+        9.54791938424326609e-04 * SOLAR_MASS,
+        2.85885980666130812e-04 * SOLAR_MASS,
+        4.36624404335156298e-05 * SOLAR_MASS,
+        5.15138902046611451e-05 * SOLAR_MASS,
+    ]
+
+    var px = 0.0
+    var py = 0.0
+    var pz = 0.0
+    var i = 0
+    while i < 5
+        invariant i >= 0 && i <= 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5 && len(mass) == 5
+    {
+        px += vx[i] * mass[i]
+        py += vy[i] * mass[i]
+        pz += vz[i] * mass[i]
+        i += 1
+    }
+    vx[0] = -px / SOLAR_MASS
+    vy[0] = -py / SOLAR_MASS
+    vz[0] = -pz / SOLAR_MASS
+
+    let e0 = energy(x, y, z, vx, vy, vz, mass)
     let t0 = time.monotonic_ns()
     var iter = 0
-    while iter < n {
-        advance(sys, 0.01)
-        iter = iter + 1
+    while iter < n
+        invariant len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5 && len(mass) == 5
+    {
+        advance(x, y, z, vx, vy, vz, mass, 0.01)
+        iter += 1
     }
     let elapsed = time.monotonic_ns() - t0
-    let e1 = energy(sys)
+    let e1 = energy(x, y, z, vx, vy, vz, mass)
 
     let chk = fmt_fixed9(e0) ++ "_" ++ fmt_fixed9(e1)
     io.println("RESULT nbody checksum=" ++ chk ++ " ops=" ++ text.from_int(n) ++ " elapsed_ns=" ++ text.from_int(elapsed))

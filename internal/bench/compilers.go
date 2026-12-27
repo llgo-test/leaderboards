@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xgo-dev/llgo-leaderboards/internal/registry"
+	"github.com/llgo-test/leaderboards/internal/registry"
 )
 
 type resolvedCompiler struct {

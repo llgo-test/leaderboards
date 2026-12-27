@@ -2,7 +2,7 @@
 
 Unified public leaderboard operations hub and reproducible 7-dimension multi-compiler benchmark + hardware ISA audit suite for **[LLGo (`xgo-dev/llgo`)](https://github.com/xgo-dev/llgo)**, comparing Go compilers (`llgo`, `go`, `marmot`, `tinygo`, `gccgo`) alongside systems and verified languages (`C`, `C++`, `Rust`, `Zig`, `Blood`, `Taut`, plus extensible slots in [`registry/compilers.json`](registry/compilers.json)).
 
-> **Latest Multi-Compiler Visual Scorecard**: [`results/SCORECARD.md`](results/SCORECARD.md) (Mermaid `xychart-beta` + embedded dark/light SVG charts + `<details>` sub-tables) and interactive HTML5 dashboard [`docs/index.html`](docs/index.html).
+> **Latest Multi-Compiler Visual Scorecard**: [`results/SCORECARD.md`](results/SCORECARD.md) (Mermaid `xychart-beta` + embedded dark/light SVG charts + `<details>` sub-tables) and live interactive HTML5 dashboard at **[`llgo-test.github.io/leaderboards`](https://llgo-test.github.io/leaderboards/)** ([`docs/index.html`](docs/index.html)).
 
 ## Principles
 
@@ -103,8 +103,8 @@ Progress: **19 / 31** items completed (generated from `registry/roadmap.json`; r
   - [x] http_server (Go + LLGo + C++ + Rust): loopback HTTP/1.1 plaintext + JSON server with built-in Keep-Alive loadgen (QPS, p50, p99) -- _Zero external dependencies; compares net/http against stdlib POSIX/TCP C++ & Rust servers._
   - [x] sharded_kv (Go + LLGo + Marmot + C++ + Rust + Zig): 64-shard concurrent KV store under 8-worker skewed read/write/delete load -- _Mirrors taut-arena#1 / PRPL W4 concurrent systems workload with commutative deterministic checksum._
 - [ ] **7. Arena Dimension 5: Hardware ISA, SIMD & AI Kernels (arena/isa/)** (`3/4`)
-  - [x] simd_autovec (Go + LLGo + Marmot + C + C++ + Rust + Zig): scalar dot_f64/dot_f32/saxpy_f32/sum_i32/ascii_upper audited by cmd/isa-audit -- _Verifies automatic NEON (arm64) and AVX2/SSE (amd64) vector emission without intrinsics._
-  - [x] hw_crypto_bits (Go + LLGo + Marmot + C + C++ + Rust + Zig): FMA, bitops, CRC32C, SHA-256, AES-GCM audited by cmd/isa-audit -- _Machine-checks FMA, CNT/POPCNT, CRC32, SHA256, and AES hardware instructions via objdump._
+  - [x] simd_autovec (Go + LLGo + Marmot + C + C++ + Rust + Zig + Taut): scalar dot_f64/dot_f32/saxpy_f32/sum_i32/ascii_upper audited by cmd/isa-audit -- _Verifies automatic NEON (arm64) and AVX2/SSE (amd64) vector emission without intrinsics._
+  - [x] hw_crypto_bits (Go + LLGo + Marmot + C + C++ + Rust + Zig + Taut): FMA, bitops, CRC32C, SHA-256, AES-GCM audited by cmd/isa-audit -- _Machine-checks FMA, CNT/POPCNT, CRC32, SHA256, and AES hardware instructions via objdump._
   - [x] thinmatmul_ai (Go + LLGo + Marmot + C + C++ + Rust + Zig + Blood + Taut): strict IEEE-754 F32 thin GEMM, ReLU^2, row softmax -- _Mirrors taut-arena#1 Case 5 AI/SIMD numeric operators across Go compilers and systems languages._
   - [ ] Explicit SIMD track: Go GOEXPERIMENT=simd (simd/archsimd) vs NEON/AVX2 C, Rust, Zig -- _Planned expansion tracking explicit portable SIMD vector codegen._
 - [ ] **8. Arena Dimensions 6 & 7: Toolchain Footprint, Cold-Start CLI & Wasm32 (arena/toolchain/, arena/wasm/)** (`2/3`)
@@ -117,7 +117,7 @@ Progress: **19 / 31** items completed (generated from `registry/roadmap.json`; r
 ## Repository Layout
 
 ```text
-llgo-leaderboards/
+leaderboards/
 |-- .github/workflows/       # ci.yml, monitor.yml (daily drift audit), pages.yml (HTML5 dashboard)
 |-- registry/                # boards.json, compilers.json (16 competitors), roadmap.json, isa-rules.json
 |-- entries/                 # Verbatim external leaderboard PR mirrors

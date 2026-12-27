@@ -187,13 +187,13 @@
       "items": [
         {
           "id": "dim5-simd-autovec",
-          "title": "simd_autovec (Go + LLGo + Marmot + C + C++ + Rust + Zig): scalar dot_f64/dot_f32/saxpy_f32/sum_i32/ascii_upper audited by cmd/isa-audit",
+          "title": "simd_autovec (Go + LLGo + Marmot + C + C++ + Rust + Zig + Taut): scalar dot_f64/dot_f32/saxpy_f32/sum_i32/ascii_upper audited by cmd/isa-audit",
           "done": true,
           "notes": "Verifies automatic NEON (arm64) and AVX2/SSE (amd64) vector emission without intrinsics."
         },
         {
           "id": "dim5-hw-crypto-bits",
-          "title": "hw_crypto_bits (Go + LLGo + Marmot + C + C++ + Rust + Zig): FMA, bitops, CRC32C, SHA-256, AES-GCM audited by cmd/isa-audit",
+          "title": "hw_crypto_bits (Go + LLGo + Marmot + C + C++ + Rust + Zig + Taut): FMA, bitops, CRC32C, SHA-256, AES-GCM audited by cmd/isa-audit",
           "done": true,
           "notes": "Machine-checks FMA, CNT/POPCNT, CRC32, SHA256, and AES hardware instructions via objdump."
         },

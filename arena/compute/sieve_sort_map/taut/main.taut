@@ -25,7 +25,8 @@ fn golden_mul() UInt64 {
     }
 }
 
-fn mix_key(i UInt64) UInt64 {
+@inline
+pure fn mix_key(i UInt64) UInt64 {
     let gm = golden_mul()
     wrapping {
         let x = (i + 1) * gm
@@ -64,55 +65,68 @@ fn fmt_hex16(v UInt64) Text {
         if shift >= 4 {
             shift = shift - 4
         }
-        i = i + 1
+        i += 1
     }
     out
 }
 
-fn run_sieve(n Int) UInt64 {
-    var is_comp List[UInt8] = []
-    var k = 0
-    while k <= n {
-        is_comp.push(0)
-        k = k + 1
+pure fn run_sieve(n Int) UInt64
+    requires n >= 2 && n <= 100000000
+{
+    let sz = n + 1
+    var is_comp = Bytes.zeroed(sz)
+    if len(is_comp) != sz {
+        return 0
     }
-    is_comp[0] = 1
-    is_comp[1] = 1
+    let one UInt8 = 1
+    let zero UInt8 = 0
+    is_comp[0] = one
+    is_comp[1] = one
     var p = 2
-    while p * p <= n {
-        if is_comp[p] == 0 {
+    while p * p <= n
+        invariant p >= 2 && p <= n && len(is_comp) == sz
+    {
+        if is_comp[p] == zero {
             var m = p * p
-            while m <= n {
-                is_comp[m] = 1
-                m = m + p
+            while m <= n
+                invariant m >= 0 && len(is_comp) == sz
+            {
+                is_comp[m] = one
+                m += p
             }
         }
-        p = p + 1
+        p += 1
     }
     var count UInt64 = 0
     var h UInt64 = fnv_offset()
     var i = 2
-    while i <= n {
-        if is_comp[i] == 0 {
+    while i <= n
+        invariant i >= 2 && i <= sz && len(is_comp) == sz
+    {
+        if is_comp[i] == zero {
             wrapping {
                 count = count + 1
                 h = (h ^ (i.as!(UInt64))) * FNV_PRIME
             }
         }
-        i = i + 1
+        i += 1
     }
     wrapping {
         h ^ (count << 32)
     }
 }
 
-fn run_hashmap_lookup(num_keys Int where self > 0, num_lookups Int where self > 0) UInt64 {
+fn run_hashmap_lookup(num_keys Int where self > 0, num_lookups Int where self > 0) UInt64
+    requires num_keys <= 10000000 && num_lookups <= 100000000
+{
     var m = collections.Map[UInt64, UInt64].with_capacity(num_keys)
     var i = 0
-    while i < num_keys {
+    while i < num_keys
+        invariant i >= 0 && i <= num_keys
+    {
         let k = mix_key(i.as!(UInt64))
         m.set(k, k ^ 0x517cc1b727220a95)
-        i = i + 1
+        i += 1
     }
     var rng UInt64 = 0x123456789abcdef0
     var acc UInt64 = fnv_offset()
@@ -122,7 +136,9 @@ fn run_hashmap_lookup(num_keys Int where self > 0, num_lookups Int where self > 
         return 0
     }
     var q = 0
-    while q < num_lookups {
+    while q < num_lookups
+        invariant q >= 0 && q <= num_lookups
+    {
         wrapping {
             rng = rng * LCG_MUL + LCG_INC
             let q_idx = rng % span
@@ -137,7 +153,7 @@ fn run_hashmap_lookup(num_keys Int where self > 0, num_lookups Int where self > 
                 }
             }
         }
-        q = q + 1
+        q += 1
     }
     wrapping {
         acc ^ (hits << 32)
@@ -174,24 +190,29 @@ fn main() {
     var arr List[Int] = []
     var rng UInt64 = golden_mul()
     var i = 0
-    while i < sort_n {
+    while i < sort_n
+        invariant i >= 0 && i <= sort_n && len(arr) == i
+    {
         wrapping {
             rng = rng * LCG_MUL + LCG_INC
             let bits = rng ^ (rng >> 33)
             arr.push(bits.as!(Int))
         }
-        i = i + 1
+        i += 1
     }
     let t1 = time.monotonic_ns()
     collections.sort(arr)
     let d_sort = time.monotonic_ns() - t1
     var c_sort UInt64 = fnv_offset()
     var j = 0
-    while j < sort_n {
+    let alen = len(arr)
+    while j < alen
+        invariant j >= 0 && j <= alen
+    {
         wrapping {
             c_sort = (c_sort ^ (arr[j].as!(UInt64))) * FNV_PRIME
         }
-        j = j + 1
+        j += 1
     }
     io.println("RESULT sort_i64 checksum=" ++ fmt_hex16(c_sort) ++ " ops=" ++ text.from_int(sort_n) ++ " elapsed_ns=" ++ text.from_int(d_sort))
 

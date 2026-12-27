@@ -9,5 +9,6 @@
   "cpp_sources": ["cpp/main.cpp"],
   "cpp_flags": ["-lm"],
   "rust_src": "rust/main.rs",
-  "zig_src": "zig/main.zig"
+  "zig_src": "zig/main.zig",
+  "taut_src": "taut/main.taut"
 }
