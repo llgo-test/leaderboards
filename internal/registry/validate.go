@@ -35,6 +35,7 @@ var (
 		"go":       true,
 		"llgo":     true,
 		"llgo-o3":  true,
+		"gantry":   true,
 		"marmot":   true,
 		"tinygo":   true,
 		"gccgo":    true,
@@ -43,6 +44,7 @@ var (
 		"rustc":    true,
 		"zig":      true,
 		"blood":    true,
+		"ichor":    true,
 		"taut":     true,
 		"template": true,
 	}

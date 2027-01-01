@@ -4,16 +4,26 @@
   "title": "Spectral Norm Eigenvalue Iteration",
   "description": "Dense FP64 matrix-vector loops testing auto-vectorization and bounds-check elimination.",
   "go_dir": ".",
-  "c_sources": ["c/main.c"],
-  "c_flags": ["-lm"],
-  "cpp_sources": ["cpp/main.cpp"],
-  "cpp_flags": ["-lm"],
+  "c_sources": [
+    "c/main.c"
+  ],
+  "c_flags": [
+    "-lm"
+  ],
+  "cpp_sources": [
+    "cpp/main.cpp"
+  ],
+  "cpp_flags": [
+    "-lm"
+  ],
   "rust_src": "rust/main.rs",
   "zig_src": "zig/main.zig",
   "blood_src": "blood/main.blood",
   "taut_src": "taut/main.taut",
   "sources": {
     "blood": "blood/main.blood",
-    "taut": "taut/main.taut"
+    "taut": "taut/main.taut",
+    "ichor": "ichor/main.ichor",
+    "grace": "grace/main.grace"
   }
 }

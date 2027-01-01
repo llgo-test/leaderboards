@@ -50,6 +50,22 @@
       "notes": "LLVM-backed Go compiler at aggressive -O3 optimization."
     },
     {
+      "id": "gantry",
+      "display_name": "Gantry (-O3)",
+      "family": "go",
+      "language": "Go",
+      "color_hex": "#10B981",
+      "detect_bin": "gantry",
+      "env_override": "GANTRY_BIN",
+      "version_args": ["version"],
+      "source_key": "go_dir",
+      "build_mode": "gantry",
+      "wasm_supported": false,
+      "install_recipe": "Build from https://github.com/taut-lang/gantry and set GANTRY_BIN",
+      "homepage": "https://github.com/taut-lang/gantry",
+      "notes": "Formally verified Pure-Taut Go compiler targeting Kova zero-LLVM native backend."
+    },
+    {
       "id": "marmot",
       "display_name": "Marmot (MLIR)",
       "family": "go",
@@ -176,6 +192,39 @@
       "install_recipe": "Download release tarball from https://github.com/anomalyco/blood/releases into ~/.local/opt/blood and symlink ~/.local/bin/blood",
       "homepage": "https://blood-lang.org",
       "notes": "Ownership-checked systems language with native and wasm32-wasi builds."
+    },
+    {
+      "id": "ichor",
+      "display_name": "Ichor",
+      "family": "verified",
+      "language": "Ichor",
+      "color_hex": "#0F766E",
+      "detect_bin": "ichor",
+      "env_override": "ICHOR_BIN",
+      "version_args": ["--version"],
+      "source_key": "sources:ichor",
+      "build_mode": "ichor",
+      "wasm_supported": false,
+      "install_recipe": "Download release binary from https://github.com/yetone/ichor/releases and set ICHOR_BIN + ICHOR_ROOT",
+      "homepage": "https://github.com/yetone/ichor",
+      "notes": "100% self-hosted, zero-GC, zero-LLVM native systems language with Octagon DBM proofs and static capabilities."
+    },
+    {
+      "id": "grace",
+      "display_name": "Grace",
+      "family": "verified",
+      "language": "Grace",
+      "color_hex": "#BE185D",
+      "detect_bin": "grace",
+      "env_override": "GRACE_BIN",
+      "version_args": ["--version"],
+      "source_key": "sources:grace",
+      "build_mode": "template",
+      "native_cmd": ["{bin}", "build", "--release", "{flags}", "{src}", "-o", "{out}"],
+      "wasm_supported": false,
+      "install_recipe": "Download release tarball from https://github.com/egoist/grace/releases and set GRACE_BIN",
+      "homepage": "https://github.com/egoist/grace",
+      "notes": "Self-hosted zero-LLVM systems language with ownership, algebraic effects, and DBM verifier."
     },
     {
       "id": "taut",
