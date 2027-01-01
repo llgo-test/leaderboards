@@ -6,16 +6,16 @@ import std.math as math
 import std.text as text
 
 @inline
-pure fn eval_a(i Int, j Int) Float
+pure fn eval_a(i int, j int) f64
     requires i >= 0 && i <= 100000
     requires j >= 0 && j <= 100000
 {
     let s = i + j
     let denom = (s * (s + 1)) / 2 + i + 1
-    1.0 / (denom.as(Float))
+    1.0 / (denom.as(f64))
 }
 
-pure fn times(inout dst List[Float], src List[Float], n Int)
+pure fn times(inout dst List[f64], src List[f64], n int)
     requires n >= 1 && n <= 100000
     requires len(src) == n
     requires len(dst) == n
@@ -38,7 +38,7 @@ pure fn times(inout dst List[Float], src List[Float], n Int)
     }
 }
 
-pure fn times_trans(inout dst List[Float], src List[Float], n Int)
+pure fn times_trans(inout dst List[f64], src List[f64], n int)
     requires n >= 1 && n <= 100000
     requires len(src) == n
     requires len(dst) == n
@@ -61,7 +61,7 @@ pure fn times_trans(inout dst List[Float], src List[Float], n Int)
     }
 }
 
-pure fn a_ta(inout dst List[Float], inout tmp List[Float], src List[Float], n Int)
+pure fn a_ta(inout dst List[f64], inout tmp List[f64], src List[f64], n int)
     requires n >= 1 && n <= 100000
     requires len(src) == n && len(tmp) == n && len(dst) == n
     ensures len(tmp) == n && len(dst) == n
@@ -70,7 +70,9 @@ pure fn a_ta(inout dst List[Float], inout tmp List[Float], src List[Float], n In
     times_trans(dst, tmp, n)
 }
 
-fn fmt_fixed9(val Float) Text {
+pure fn fmt_fixed9(val f64) Text
+    ensures len(result) >= 0
+{
     let neg = val < 0.0
     let a = if neg { -val } else { val }
     let scaled = math.round(a * 1000000000.0).to_int()
@@ -79,7 +81,9 @@ fn fmt_fixed9(val Float) Text {
     let frac_raw = text.from_int(frac)
     var pad = ""
     var z = len(frac_raw)
-    while z < 9 {
+    while z < 9
+        invariant z >= 0 && z <= 9
+    {
         pad = pad ++ "0"
         z = z + 1
     }
@@ -88,29 +92,33 @@ fn fmt_fixed9(val Float) Text {
 }
 
 fn main() {
-    var n = 1500
+    var n_in = 1500
     if let Some(q) = env.Env.get("BENCH_QUICK") {
         if q == "1" {
-            n = 400
+            n_in = 400
         }
     }
     let cli = args.program_args()
     if len(cli) > 0 {
         if let Ok(v) = cli[0].parse_int() {
             if v >= 1 && v <= 100000 {
-                n = v
+                n_in = v
             }
         }
     }
+    let n = if n_in >= 1 && n_in <= 100000 { n_in } else { 1500 }
 
     var u = List.filled(n, 1.0)
     var v = List.filled(n, 0.0)
     var tmp = List.filled(n, 0.0)
+    if len(u) != n || len(v) != n || len(tmp) != n {
+        return
+    }
 
     let t0 = time.monotonic_ns()
     var iter = 0
     while iter < 10
-        invariant iter >= 0 && iter <= 10 && len(u) == n && len(v) == n && len(tmp) == n
+        invariant iter >= 0 && iter <= 10 && n >= 1 && n <= 100000 && len(u) == n && len(v) == n && len(tmp) == n
     {
         a_ta(v, tmp, u, n)
         a_ta(u, tmp, v, n)

@@ -35,6 +35,7 @@ func defaultCompilerDefs() []registry.CompilerDef {
 		{ID: "gccgo", DisplayName: "GCCGo", Family: "go", Language: "Go", ColorHex: "#64748B", DetectBin: "gccgo", EnvOverride: "GCCGO_BIN", VersionArgs: []string{"--version"}, SourceKey: "go_dir", BuildMode: "gccgo", WasmSupported: false},
 		{ID: "clang", DisplayName: "Clang (C)", Family: "systems", Language: "C", ColorHex: "#475569", DetectBin: "clang", EnvOverride: "CLANG_BIN", VersionArgs: []string{"--version"}, SourceKey: "c_sources", BuildMode: "clang", WasmSupported: false},
 		{ID: "clang++", DisplayName: "Clang++ (C++20)", Family: "systems", Language: "C++", ColorHex: "#6366F1", DetectBin: "clang++", EnvOverride: "CLANGXX_BIN", VersionArgs: []string{"--version"}, SourceKey: "cpp_sources", BuildMode: "clang++", WasmSupported: false},
+		{ID: "carve", DisplayName: "Carve (C++20)", Family: "systems", Language: "C++", ColorHex: "#D946EF", DetectBin: "carve++", EnvOverride: "CARVE_BIN", VersionArgs: []string{"--version"}, SourceKey: "cpp_sources", BuildMode: "carve", WasmSupported: false},
 		{ID: "rustc", DisplayName: "Rust (rustc)", Family: "systems", Language: "Rust", ColorHex: "#EA580C", DetectBin: "rustc", EnvOverride: "RUSTC_BIN", VersionArgs: []string{"--version"}, SourceKey: "rust_src", BuildMode: "rustc", WasmSupported: true},
 		{ID: "zig", DisplayName: "Zig", Family: "systems", Language: "Zig", ColorHex: "#CA8A04", DetectBin: "zig", EnvOverride: "ZIG_BIN", VersionArgs: []string{"version"}, SourceKey: "zig_src", BuildMode: "zig", WasmSupported: true},
 		{ID: "blood", DisplayName: "Blood", Family: "systems", Language: "Blood", ColorHex: "#DC2626", DetectBin: "blood", EnvOverride: "BLOOD_BIN", VersionArgs: []string{"--version"}, SourceKey: "blood_src", BuildMode: "blood", WasmSupported: true},
@@ -423,6 +424,16 @@ func prepareBuildCommand(spec Spec, rc resolvedCompiler, extraFlags []string, ou
 
 	case "clang++":
 		args := []string{"-O3", "-std=c++20", "-fno-fast-math", "-I" + spec.Dir}
+		args = append(args, spec.CPPFlags...)
+		args = append(args, extraFlags...)
+		for _, src := range multiSrc {
+			args = append(args, filepath.Join(spec.Dir, src))
+		}
+		args = append(args, "-o", outPath)
+		cmd = exec.Command(rc.BinPath, args...)
+
+	case "carve":
+		args := []string{"-O3", "-std=c++20", "-stdlib=libc++", "-fno-fast-math", "-I" + spec.Dir}
 		args = append(args, spec.CPPFlags...)
 		args = append(args, extraFlags...)
 		for _, src := range multiSrc {

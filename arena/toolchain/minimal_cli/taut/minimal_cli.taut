@@ -4,7 +4,7 @@ import std.os.io
 import std.text
 import std.time
 
-fn hex_nibble(n Int) Text {
+pure fn hex_nibble(n int) Text {
     match n {
         0 => "0"
         1 => "1"
@@ -25,30 +25,42 @@ fn hex_nibble(n Int) Text {
     }
 }
 
-fn to_hex16(v UInt64) Text {
+pure fn to_hex16(v u64) Text
+    ensures len(result) >= 0
+{
     var out = ""
     var shift = 60
-    let mask UInt64 = 15
-    while shift >= 0 {
-        let nib = ((v >> shift.wrapping_as(UInt64)) & mask).wrapping_as(Int)
+    let mask u64 = 15u64
+    while shift >= 0
+        invariant shift >= -4 && shift <= 60
+    {
+        let nib = ((v >> shift.wrapping_as(u64)) & mask).wrapping_as(int)
         out = f"{out}{hex_nibble(nib)}"
         shift -= 4
     }
     out
 }
 
-fn compute_fnv(n Int) UInt64 {
-    var h UInt64 = 0xcbf29ce484222325
-    let prime UInt64 = 0x100000001b3
-    let mul_c UInt64 = 0x9e3779b97f4a7c15
-    let add_c UInt64 = 0xbf58476d1ce4e5b9
-    let mask UInt64 = 255
-    let s8 UInt64 = 8
-    let s16 UInt64 = 16
-    let s24 UInt64 = 24
+pure fn compute_fnv(n int) u64
+    requires n >= 0
+    ensures n != 0 || result == 0xcbf29ce484222325u64
+{
+    if n == 0 {
+        return 0xcbf29ce484222325u64
+    }
+    var h u64 = 0xcbf29ce484222325u64
+    let prime u64 = 0x100000001b3u64
+    let mul_c u64 = 0x9e3779b97f4a7c15u64
+    let add_c u64 = 0xbf58476d1ce4e5b9u64
+    let mask u64 = 255u64
+    let s8 u64 = 8u64
+    let s16 u64 = 16u64
+    let s24 u64 = 24u64
     var i = 0
-    while i < n {
-        let x = i.wrapping_as(UInt64).wrapping_mul(mul_c).wrapping_add(add_c)
+    while i < n
+        invariant i >= 0 && i <= n
+    {
+        let x = i.wrapping_as(u64).wrapping_mul(mul_c).wrapping_add(add_c)
         h = (h ^ (x & mask)).wrapping_mul(prime)
         h = (h ^ ((x >> s8) & mask)).wrapping_mul(prime)
         h = (h ^ ((x >> s16) & mask)).wrapping_mul(prime)
@@ -58,7 +70,7 @@ fn compute_fnv(n Int) UInt64 {
     h
 }
 
-pub fn main() Int {
+pub fn main() int {
     var n = 10000
     if let Some(q) = env.Env.get("BENCH_QUICK") {
         if q == "1" {
@@ -77,12 +89,13 @@ pub fn main() Int {
         }
     }
 
+    let n_safe = if n >= 0 { n } else { 10000 }
     let t0 = time.monotonic_ns()
-    let chk = compute_fnv(n)
+    let chk = compute_fnv(n_safe)
     let elapsed = time.monotonic_ns() - t0
     let hex = to_hex16(chk)
 
-    io.println(f"RESULT cold_start checksum={hex} ops={n} elapsed_ns={elapsed}")
+    io.println(f"RESULT cold_start checksum={hex} ops={n_safe} elapsed_ns={elapsed}")
     io.println(f"CHECKSUM {hex}")
     0
 }

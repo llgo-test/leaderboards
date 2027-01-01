@@ -5,36 +5,32 @@ import std.time as time
 import std.text as text
 import std.collections as collections
 
-const FNV_PRIME UInt64 = 1099511628211
-const LCG_MUL UInt64 = 6364136223846793005
-const LCG_INC UInt64 = 1442695040888963407
+const FNV_PRIME u64 = 1099511628211u64
+const LCG_MUL u64 = 6364136223846793005u64
+const LCG_INC u64 = 1442695040888963407u64
 
-fn fnv_offset() UInt64 {
-    let hi UInt64 = 0xcbf29ce4
-    let lo UInt64 = 0x84222325
-    wrapping {
-        (hi << 32) | lo
-    }
+pure fn fnv_offset() u64
+    ensures result == 0xcbf29ce484222325u64
+{
+    0xcbf29ce484222325u64
 }
 
-fn golden_mul() UInt64 {
-    let hi UInt64 = 0x9e3779b9
-    let lo UInt64 = 0x7f4a7c15
-    wrapping {
-        (hi << 32) | lo
-    }
+pure fn golden_mul() u64
+    ensures result == 0x9e3779b97f4a7c15u64
+{
+    0x9e3779b97f4a7c15u64
 }
 
 @inline
-pure fn mix_key(i UInt64) UInt64 {
+pure fn mix_key(i u64) u64 {
     let gm = golden_mul()
     wrapping {
-        let x = (i + 1) * gm
-        x ^ (x >> 32)
+        let x = (i + 1u64) * gm
+        x ^ (x >> 32u64)
     }
 }
 
-fn hex_digit(n UInt64) Text {
+pure fn hex_digit(n u64) Text {
     match n {
         0 => "0"
         1 => "1"
@@ -55,36 +51,40 @@ fn hex_digit(n UInt64) Text {
     }
 }
 
-fn fmt_hex16(v UInt64) Text {
+pure fn fmt_hex16(v u64) Text
+    ensures len(result) >= 0
+{
     var out = ""
-    var shift UInt64 = 60
+    var shift u64 = 60u64
     var i = 0
-    while i < 16 {
-        let nib = (v >> shift) & 15
+    while i < 16
+        invariant i >= 0 && i <= 16
+    {
+        let nib = (v >> shift) & 15u64
         out = out ++ hex_digit(nib)
-        if shift >= 4 {
-            shift = shift - 4
+        if shift >= 4u64 {
+            shift = shift - 4u64
         }
         i += 1
     }
     out
 }
 
-pure fn run_sieve(n Int) UInt64
+pure fn run_sieve(n int) u64
     requires n >= 2 && n <= 100000000
 {
     let sz = n + 1
     var is_comp = Bytes.zeroed(sz)
     if len(is_comp) != sz {
-        return 0
+        return 0u64
     }
-    let one UInt8 = 1
-    let zero UInt8 = 0
+    let one u8 = 1u8
+    let zero u8 = 0u8
     is_comp[0] = one
     is_comp[1] = one
     var p = 2
-    while p * p <= n
-        invariant p >= 2 && p <= n && len(is_comp) == sz
+    while p < sz && p * p <= n
+        invariant p >= 2 && p <= sz && len(is_comp) == sz
     {
         if is_comp[p] == zero {
             var m = p * p
@@ -97,43 +97,43 @@ pure fn run_sieve(n Int) UInt64
         }
         p += 1
     }
-    var count UInt64 = 0
-    var h UInt64 = fnv_offset()
+    var count u64 = 0u64
+    var h u64 = fnv_offset()
     var i = 2
     while i <= n
         invariant i >= 2 && i <= sz && len(is_comp) == sz
     {
         if is_comp[i] == zero {
             wrapping {
-                count = count + 1
-                h = (h ^ (i.as!(UInt64))) * FNV_PRIME
+                count = count + 1u64
+                h = (h ^ i.wrapping_as(u64)) * FNV_PRIME
             }
         }
         i += 1
     }
     wrapping {
-        h ^ (count << 32)
+        h ^ (count << 32u64)
     }
 }
 
-fn run_hashmap_lookup(num_keys Int where self > 0, num_lookups Int where self > 0) UInt64
+pure fn run_hashmap_lookup(num_keys int where self > 0, num_lookups int where self > 0) u64
     requires num_keys <= 10000000 && num_lookups <= 100000000
 {
-    var m = collections.Map[UInt64, UInt64].with_capacity(num_keys)
+    var m = collections.Map[u64, u64].with_capacity(num_keys)
     var i = 0
     while i < num_keys
         invariant i >= 0 && i <= num_keys
     {
-        let k = mix_key(i.as!(UInt64))
-        m.set(k, k ^ 0x517cc1b727220a95)
+        let k = mix_key(i.wrapping_as(u64))
+        m.set(k, k ^ 0x517cc1b727220a95u64)
         i += 1
     }
-    var rng UInt64 = 0x123456789abcdef0
-    var acc UInt64 = fnv_offset()
-    var hits UInt64 = 0
-    let span UInt64 = (num_keys.as!(UInt64)) * 2
-    if span == 0 {
-        return 0
+    var rng u64 = 0x123456789abcdef0u64
+    var acc u64 = fnv_offset()
+    var hits u64 = 0u64
+    let span u64 = num_keys.wrapping_as(u64) * 2u64
+    if span == 0u64 {
+        return 0u64
     }
     var q = 0
     while q < num_lookups
@@ -145,8 +145,8 @@ fn run_hashmap_lookup(num_keys Int where self > 0, num_lookups Int where self > 
             let qk = mix_key(q_idx)
             match m.get(qk) {
                 Some(val) => {
-                    acc = (acc ^ val) * FNV_PRIME + 1
-                    hits = hits + 1
+                    acc = (acc ^ val) * FNV_PRIME + 1u64
+                    hits = hits + 1u64
                 }
                 None => {
                     acc = (acc ^ qk) * FNV_PRIME
@@ -156,7 +156,7 @@ fn run_hashmap_lookup(num_keys Int where self > 0, num_lookups Int where self > 
         q += 1
     }
     wrapping {
-        acc ^ (hits << 32)
+        acc ^ (hits << 32u64)
     }
 }
 
@@ -187,30 +187,31 @@ fn main() {
     let d_sieve = time.monotonic_ns() - t0
     io.println("RESULT sieve checksum=" ++ fmt_hex16(c_sieve) ++ " ops=" ++ text.from_int(sieve_n) ++ " elapsed_ns=" ++ text.from_int(d_sieve))
 
-    var arr List[Int] = []
-    var rng UInt64 = golden_mul()
+    var arr List[int] = []
+    var rng u64 = golden_mul()
     var i = 0
     while i < sort_n
         invariant i >= 0 && i <= sort_n && len(arr) == i
     {
         wrapping {
             rng = rng * LCG_MUL + LCG_INC
-            let bits = rng ^ (rng >> 33)
-            arr.push(bits.as!(Int))
+            let bits = rng ^ (rng >> 33u64)
+            arr.push(bits.wrapping_as(int))
         }
         i += 1
     }
     let t1 = time.monotonic_ns()
     collections.sort(arr)
     let d_sort = time.monotonic_ns() - t1
-    var c_sort UInt64 = fnv_offset()
+    var c_sort u64 = fnv_offset()
     var j = 0
     let alen = len(arr)
     while j < alen
-        invariant j >= 0 && j <= alen
+        invariant j >= 0 && j <= alen && len(arr) == alen
     {
+        let elem = arr[j]
         wrapping {
-            c_sort = (c_sort ^ (arr[j].as!(UInt64))) * FNV_PRIME
+            c_sort = (c_sort ^ elem.wrapping_as(u64)) * FNV_PRIME
         }
         j += 1
     }

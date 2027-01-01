@@ -3,6 +3,7 @@ package bench
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -461,6 +462,9 @@ func executeArtifact(binPath string, spec Spec, quick bool, wasmKind, wasmBin st
 		args = spec.QuickArgs
 	}
 
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
 	var cmd *exec.Cmd
 	if spec.Wasm {
 		switch wasmKind {
@@ -471,16 +475,16 @@ func executeArtifact(binPath string, spec Spec, quick bool, wasmKind, wasmBin st
 			}
 			wArgs = append(wArgs, binPath)
 			wArgs = append(wArgs, args...)
-			cmd = exec.Command(wasmBin, wArgs...)
+			cmd = exec.CommandContext(ctx, wasmBin, wArgs...)
 		case "node":
 			nArgs := []string{"--input-type=module", "-e", nodeWASIRunnerJS, binPath}
 			nArgs = append(nArgs, args...)
-			cmd = exec.Command(wasmBin, nArgs...)
+			cmd = exec.CommandContext(ctx, wasmBin, nArgs...)
 		default:
 			return parsedOutput{}, procStats{}, fmt.Errorf("no WASI runtime available for %s", filepath.Base(binPath))
 		}
 	} else {
-		cmd = exec.Command(binPath, args...)
+		cmd = exec.CommandContext(ctx, binPath, args...)
 	}
 
 	cmd.Env = os.Environ()

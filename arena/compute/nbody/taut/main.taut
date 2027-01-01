@@ -5,19 +5,19 @@ import std.time as time
 import std.math as math
 import std.text as text
 
-const NBODY_PI Float = 3.141592653589793
-const SOLAR_MASS Float = 4.0 * NBODY_PI * NBODY_PI
-const DAYS_PER_YR Float = 365.24
+const NBODY_PI f64 = 3.141592653589793
+const SOLAR_MASS f64 = 4.0 * NBODY_PI * NBODY_PI
+const DAYS_PER_YR f64 = 365.24
 
 pure fn advance(
-    inout x List[Float],
-    inout y List[Float],
-    inout z List[Float],
-    inout vx List[Float],
-    inout vy List[Float],
-    inout vz List[Float],
-    mass List[Float],
-    dt Float,
+    inout x List[f64],
+    inout y List[f64],
+    inout z List[f64],
+    inout vx List[f64],
+    inout vy List[f64],
+    inout vz List[f64],
+    mass List[f64],
+    dt f64,
 )
     requires len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5 && len(mass) == 5
     ensures len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5
@@ -68,7 +68,7 @@ pure fn advance(
     }
 }
 
-pure fn energy(x List[Float], y List[Float], z List[Float], vx List[Float], vy List[Float], vz List[Float], mass List[Float]) Float
+pure fn energy(x List[f64], y List[f64], z List[f64], vx List[f64], vy List[f64], vz List[f64], mass List[f64]) f64
     requires len(x) == 5 && len(y) == 5 && len(z) == 5 && len(vx) == 5 && len(vy) == 5 && len(vz) == 5 && len(mass) == 5
 {
     var e = 0.0
@@ -97,7 +97,9 @@ pure fn energy(x List[Float], y List[Float], z List[Float], vx List[Float], vy L
     e
 }
 
-fn fmt_fixed9(val Float) Text {
+pure fn fmt_fixed9(val f64) Text
+    ensures len(result) >= 0
+{
     let neg = val < 0.0
     let a = if neg { -val } else { val }
     let scaled = math.round(a * 1000000000.0).to_int()
@@ -106,7 +108,9 @@ fn fmt_fixed9(val Float) Text {
     let frac_raw = text.from_int(frac)
     var pad = ""
     var z = len(frac_raw)
-    while z < 9 {
+    while z < 9
+        invariant z >= 0 && z <= 9
+    {
         pad = pad ++ "0"
         z = z + 1
     }

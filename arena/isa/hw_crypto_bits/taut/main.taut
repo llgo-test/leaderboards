@@ -6,7 +6,7 @@ import std.text as text
 import std.ffi as ffi
 import std.crypto as crypto
 
-fn hex_digit(n UInt64) Text {
+pure fn hex_digit(n u64) Text {
     match n {
         0 => "0"
         1 => "1"
@@ -27,26 +27,30 @@ fn hex_digit(n UInt64) Text {
     }
 }
 
-fn fmt_hex16(v UInt64) Text {
+pure fn fmt_hex16(v u64) Text
+    ensures len(result) >= 0
+{
     var out = ""
-    var shift UInt64 = 60
+    var shift u64 = 60u64
     var i = 0
-    while i < 16 {
-        let nib = (v >> shift) & 15
+    while i < 16
+        invariant i >= 0 && i <= 16
+    {
+        let nib = (v >> shift) & 15u64
         out = out ++ hex_digit(nib)
-        if shift >= 4 {
-            shift = shift - 4
+        if shift >= 4u64 {
+            shift = shift - 4u64
         }
         i += 1
     }
     out
 }
 
-pure fn zeros_f64(n Int) List[Float]
+pure fn zeros_f64(n int) List[f64]
     requires n >= 0 && n <= 1048576
     ensures len(result) == n
 {
-    var out List[Float] = []
+    var out List[f64] = []
     var i = 0
     while i < n
         invariant i >= 0 && i <= n && len(out) == i
@@ -57,31 +61,32 @@ pure fn zeros_f64(n Int) List[Float]
     out
 }
 
-pure fn zeros_u64(n Int) List[UInt64]
+pure fn zeros_u64(n int) List[u64]
     requires n >= 0 && n <= 1048576
     ensures len(result) == n
 {
-    var out List[UInt64] = []
+    var out List[u64] = []
     var i = 0
     while i < n
         invariant i >= 0 && i <= n && len(out) == i
     {
-        out.push(0.as!(UInt64))
+        out.push(0u64)
         i += 1
     }
     out
 }
 
-pure fn read_u64_le(b Bytes, off Int) UInt64
+pure fn read_u64_le(b Bytes, off int) u64
     requires off >= 0 && off + 8 <= len(b)
 {
-    var v UInt64 = 0
+    var v u64 = 0u64
     var i = 0
     while i < 8
-        invariant i >= 0 && i <= 8 && off + 8 <= len(b)
+        invariant i >= 0 && i <= 8 && off >= 0 && off + 8 <= len(b)
     {
+        let byte_v = b[off + i]
         wrapping {
-            v = v | (b[off + i].as(UInt64) << (i * 8).as!(UInt64))
+            v = v | (byte_v.as(u64) << (i * 8).wrapping_as(u64))
         }
         i += 1
     }
@@ -89,10 +94,14 @@ pure fn read_u64_le(b Bytes, off Int) UInt64
 }
 
 @ffi.export("hw_fma_loop")
-pub pure fn hw_fma_loop(a List[Float], b List[Float], c List[Float], n Int, iters Int) Float
+pub pure fn hw_fma_loop(a List[f64], b List[f64], c List[f64], n int, iters int) f64
     requires n >= 0 && n <= 1048576 && iters >= 0 && iters <= 1000000
     requires len(a) >= n && len(b) >= n && len(c) >= n
+    ensures iters != 0 || (result >= 0.0 && result <= 0.0)
 {
+    if iters == 0 {
+        return 0.0
+    }
     var acc = 0.0
     var k = 0
     while k < iters
@@ -113,12 +122,16 @@ pub pure fn hw_fma_loop(a List[Float], b List[Float], c List[Float], n Int, iter
 }
 
 @ffi.export("hw_bits_loop")
-pub pure fn hw_bits_loop(vals List[UInt64], n Int, iters Int) UInt64
+pub pure fn hw_bits_loop(vals List[u64], n int, iters int) u64
     requires n >= 0 && n <= 1048576 && iters >= 0 && iters <= 1000000
     requires len(vals) >= n
+    ensures iters != 0 || result == 0u64
 {
-    var acc UInt64 = 0
-    let hi_bit UInt64 = 1.as!(UInt64) << 63
+    if iters == 0 {
+        return 0u64
+    }
+    var acc u64 = 0u64
+    let hi_bit u64 = 1u64 << 63u64
     var k = 0
     while k < iters
         invariant k >= 0 && k <= iters && len(vals) >= n
@@ -127,13 +140,14 @@ pub pure fn hw_bits_loop(vals List[UInt64], n Int, iters Int) UInt64
         while i < n
             invariant i >= 0 && i <= n && len(vals) >= n
         {
+            let cur_v = vals[i]
             wrapping {
-                let v = vals[i] ^ acc
-                let p = math.bit_count(v.as!(Int)).as!(UInt64)
-                let lz = math.leading_zeros((v | 1).as!(Int)).as!(UInt64)
-                let tz = math.trailing_zeros((v | hi_bit).as!(Int)).as!(UInt64)
-                let r = (v << 13) | (v >> 51)
-                acc = (acc ^ r) + (p << 3) + lz + tz
+                let v = cur_v ^ acc
+                let p = math.bit_count(v.wrapping_as(int)).wrapping_as(u64)
+                let lz = math.leading_zeros((v | 1u64).wrapping_as(int)).wrapping_as(u64)
+                let tz = math.trailing_zeros((v | hi_bit).wrapping_as(int)).wrapping_as(u64)
+                let r = (v << 13u64) | (v >> 51u64)
+                acc = (acc ^ r) + (p << 3u64) + lz + tz
             }
             i += 1
         }
@@ -142,23 +156,23 @@ pub pure fn hw_bits_loop(vals List[UInt64], n Int, iters Int) UInt64
     acc
 }
 
-pure fn build_crc32c_table() List[UInt32]
+pure fn build_crc32c_table() List[u32]
     ensures len(result) == 256
 {
-    var tbl List[UInt32] = []
+    var tbl List[u32] = []
     var i = 0
     while i < 256
         invariant i >= 0 && i <= 256 && len(tbl) == i
     {
-        var c UInt32 = i.as!(UInt32)
+        var c u32 = i.wrapping_as(u32)
         var b = 0
         while b < 8
             invariant b >= 0 && b <= 8
         {
-            if (c & 1) != 0 {
-                c = (c >> 1) ^ 0x82F63B78
+            if (c & 1u32) != 0u32 {
+                c = (c >> 1u32) ^ 0x82F63B78u32
             } else {
-                c = c >> 1
+                c = c >> 1u32
             }
             b += 1
         }
@@ -169,45 +183,51 @@ pure fn build_crc32c_table() List[UInt32]
 }
 
 @ffi.export("hw_crc32c")
-pub pure fn hw_crc32c(table List[UInt32], buf Bytes, n Int, iters Int) UInt32
+pub pure fn hw_crc32c(table List[u32], buf Bytes, n int, iters int) u32
     requires len(table) == 256 && n >= 0 && n <= 1048576 && len(buf) >= n && iters >= 0 && iters <= 100000
+    ensures iters != 0 || result == 0u32
 {
-    var crc UInt32 = 0
+    if iters == 0 {
+        return 0u32
+    }
+    var crc u32 = 0u32
     var k = 0
     while k < iters
         invariant k >= 0 && k <= iters && len(table) == 256 && len(buf) >= n
     {
-        var c UInt32 = crc ^ 0xFFFFFFFF
+        var c u32 = crc ^ 0xFFFFFFFFu32
         var i = 0
         while i < n
             invariant i >= 0 && i <= n && len(table) == 256 && len(buf) >= n
         {
-            let idx = ((c ^ buf[i].as(UInt32)) & 0xFF).as(Int)
-            c = table[idx] ^ (c >> 8)
+            let idx = ((c ^ buf[i].as(u32)) & 0xFFu32).as(int)
+            let tv = table[idx]
+            c = (tv ^ (c >> 8u32)) & 0xFFFFFFFFu32
             i += 1
         }
-        crc = c ^ 0xFFFFFFFF
+        crc = c ^ 0xFFFFFFFFu32
         k += 1
     }
     crc
 }
 
 @ffi.export("hw_sha256")
-pub pure fn hw_sha256(inout buf Bytes, iters Int) UInt64
+pub pure fn hw_sha256(inout buf Bytes, iters int) u64
     requires len(buf) >= 1 && iters >= 1 && iters <= 100000
+    ensures len(buf) >= 1
 {
-    var digest = Bytes.filled(32, 0.as!(UInt8))
+    var digest = Bytes.filled(32, 0u8)
     var k = 0
     while k < iters
         invariant k >= 0 && k <= iters && len(buf) >= 1
     {
         digest = crypto.crypto_sha256_bytes(buf)
         if len(digest) == 32 {
-            buf[0] = (buf[0].as(Int) ^ digest[0].as(Int)).as!(UInt8)
+            buf[0] = (buf[0].as(int) ^ digest[0].as(int)).wrapping_as(u8)
         }
         k += 1
     }
-    if len(digest) >= 8 { read_u64_le(digest, 0) } else { 0 }
+    if len(digest) >= 8 { read_u64_le(digest, 0) } else { 0u64 }
 }
 
 fn main() {
@@ -230,9 +250,9 @@ fn main() {
     while i < vec_n
         invariant i >= 0 && i <= vec_n && len(fa) == vec_n && len(fb) == vec_n && len(fc) == vec_n
     {
-        fa[i] = 1.0 + ((i & 7).as(Float)) * 0.125
-        fb[i] = 0.5 + (((i * 3) & 7).as(Float)) * 0.25
-        fc[i] = ((i & 15).as(Float)) * 0.0625
+        fa[i] = 1.0 + ((i & 7).as(f64)) * 0.125
+        fb[i] = 0.5 + (((i * 3) & 7).as(f64)) * 0.25
+        fc[i] = ((i & 15).as(f64)) * 0.0625
         i += 1
     }
 
@@ -242,14 +262,13 @@ fn main() {
     while j < bits_n
         invariant j >= 0 && j <= bits_n && len(bvals) == bits_n
     {
-        wrapping {
-            bvals[j] = ((j + 1).as!(UInt64)) * 6364136223846793005 + 1442695040888963407
-        }
+        let next_v = wrapping { (j + 1).wrapping_as(u64) * 6364136223846793005u64 + 1442695040888963407u64 }
+        bvals[j] = next_v
         j += 1
     }
 
     let buf_n = 65536
-    var payload = Bytes.filled(buf_n, 0.as!(UInt8))
+    var payload = Bytes.filled(buf_n, 0u8)
     if len(payload) != buf_n {
         return
     }
@@ -257,7 +276,7 @@ fn main() {
     while bi < buf_n
         invariant bi >= 0 && bi <= buf_n && len(payload) == buf_n
     {
-        payload[bi] = ((bi * 31 + 17) & 255).as!(UInt8)
+        payload[bi] = ((bi * 31 + 17) & 255).wrapping_as(u8)
         bi += 1
     }
 
@@ -265,7 +284,7 @@ fn main() {
     let t0 = time.monotonic_ns()
     let f_res = hw_fma_loop(fa, fb, fc, vec_n, fma_iters)
     let d_fma = time.monotonic_ns() - t0
-    let c_fma = f_res.to_bits().wrapping_as(UInt64)
+    let c_fma = f_res.to_bits().wrapping_as(u64)
     io.println("RESULT fma_f64 checksum=" ++ fmt_hex16(c_fma) ++ " ops=" ++ text.from_int(fma_iters * vec_n) ++ " elapsed_ns=" ++ text.from_int(d_fma))
 
     // 2. Hardware bitmanip (POPCNT/CNT, CLZ, CTZ, ROR)
@@ -277,7 +296,7 @@ fn main() {
     // 3. CRC32C (Castagnoli)
     let table = build_crc32c_table()
     let t2 = time.monotonic_ns()
-    let c_crc = hw_crc32c(table, payload, buf_n, crypto_iters).as(UInt64)
+    let c_crc = hw_crc32c(table, payload, buf_n, crypto_iters).as(u64)
     let d_crc = time.monotonic_ns() - t2
     io.println("RESULT crc32c checksum=" ++ fmt_hex16(c_crc) ++ " ops=" ++ text.from_int(crypto_iters * buf_n) ++ " elapsed_ns=" ++ text.from_int(d_crc))
 

@@ -1,11 +1,15 @@
-import std.collections
-import std.os.args
 import std.os.env
 import std.os.io
 import std.text
 import std.time
 
-fn hex_nibble(n Int) Text {
+record KernelResult {
+    pub chk     u64
+    pub primes  u64
+    pub matched u64
+}
+
+pure fn hex_nibble(n int) Text {
     match n {
         0 => "0"
         1 => "1"
@@ -26,24 +30,28 @@ fn hex_nibble(n Int) Text {
     }
 }
 
-fn to_hex16(v UInt64) Text {
+pure fn to_hex16(v u64) Text
+    ensures len(result) >= 0
+{
     var out = ""
     var shift = 60
-    let mask UInt64 = 15
-    while shift >= 0 {
-        let nib = ((v >> shift.wrapping_as(UInt64)) & mask).wrapping_as(Int)
+    let mask u64 = 15u64
+    while shift >= 0
+        invariant shift >= -4 && shift <= 60
+    {
+        let nib = ((v >> shift.wrapping_as(u64)) & mask).wrapping_as(int)
         out = f"{out}{hex_nibble(nib)}"
         shift -= 4
     }
     out
 }
 
-fn fnv_u32_le(h_in UInt64, v UInt64) UInt64 {
-    let prime UInt64 = 0x100000001b3
-    let mask UInt64 = 255
-    let s8 UInt64 = 8
-    let s16 UInt64 = 16
-    let s24 UInt64 = 24
+pure fn fnv_u32_le(h_in u64, v u64) u64 {
+    let prime u64 = 0x100000001b3u64
+    let mask u64 = 255u64
+    let s8 u64 = 8u64
+    let s16 u64 = 16u64
+    let s24 u64 = 24u64
     var h = (h_in ^ (v & mask)).wrapping_mul(prime)
     h = (h ^ ((v >> s8) & mask)).wrapping_mul(prime)
     h = (h ^ ((v >> s16) & mask)).wrapping_mul(prime)
@@ -51,91 +59,106 @@ fn fnv_u32_le(h_in UInt64, v UInt64) UInt64 {
     h
 }
 
-fn fnv_u64_le(h_in UInt64, v UInt64) UInt64 {
-    let s32 UInt64 = 32
+pure fn fnv_u64_le(h_in u64, v u64) u64 {
+    let s32 u64 = 32u64
     let h = fnv_u32_le(h_in, v)
     fnv_u32_le(h, v >> s32)
 }
 
-fn mix64(z_in UInt64) UInt64 {
-    let s30 UInt64 = 30
-    let s27 UInt64 = 27
-    let s31 UInt64 = 31
-    let c1 UInt64 = 0xbf58476d1ce4e5b9
-    let c2 UInt64 = 0x94d049bb133111eb
+pure fn mix64(z_in u64) u64 {
+    let s30 u64 = 30u64
+    let s27 u64 = 27u64
+    let s31 u64 = 31u64
+    let c1 u64 = 0xbf58476d1ce4e5b9u64
+    let c2 u64 = 0x94d049bb133111ebu64
     var z = (z_in ^ (z_in >> s30)).wrapping_mul(c1)
     z = (z ^ (z >> s27)).wrapping_mul(c2)
     z ^ (z >> s31)
 }
 
-fn run_kernel(n Int) (UInt64, UInt64, UInt64) {
-    let sz = if n >= 2 { n + 1 } else { 3 }
+pure fn run_kernel(n int) KernelResult
+    requires n >= 2 && n <= 100000000
+{
+    let sz = n + 1
     var is_comp = Bytes.zeroed(sz)
-    let one UInt8 = 1
-    let zero UInt8 = 0
-    is_comp.set(0, one)
-    is_comp.set(1, one)
+    if len(is_comp) != sz {
+        return KernelResult { chk = 0u64, primes = 0u64, matched = 0u64 }
+    }
+    let one u8 = 1u8
+    let zero u8 = 0u8
+    is_comp[0] = one
+    is_comp[1] = one
 
     var p = 2
-    while p * p <= n {
-        if is_comp.get(p) == zero {
+    while p < sz && p * p <= n
+        invariant p >= 2 && p <= sz && len(is_comp) == sz
+    {
+        if is_comp[p] == zero {
             var m = p * p
-            while m <= n {
-                is_comp.set(m, one)
+            while m <= n
+                invariant m >= 0 && len(is_comp) == sz
+            {
+                is_comp[m] = one
                 m += p
             }
         }
         p += 1
     }
 
-    var prime_count UInt64 = 0
-    var prime_hash UInt64 = 0xcbf29ce484222325
-    let u1 UInt64 = 1
+    var prime_count u64 = 0u64
+    var prime_hash u64 = 0xcbf29ce484222325u64
+    let u1 u64 = 1u64
     var i = 2
-    while i <= n {
-        if is_comp.get(i) == zero {
+    while i <= n
+        invariant i >= 2 && i <= sz && len(is_comp) == sz
+    {
+        if is_comp[i] == zero {
             prime_count = prime_count.wrapping_add(u1)
-            prime_hash = fnv_u32_le(prime_hash, i.wrapping_as(UInt64))
+            prime_hash = fnv_u32_le(prime_hash, i.wrapping_as(u64))
         }
         i += 1
     }
 
-    var buckets List[UInt64] = []
+    var buckets List[u64] = []
     var b = 0
-    while b < 64 {
-        buckets.push(0.wrapping_as(UInt64))
+    while b < 64
+        invariant b >= 0 && b <= 64 && len(buckets) == b
+    {
+        buckets.push(0u64)
         b += 1
     }
 
-    var state UInt64 = 0x243f6a8885a308d3
-    let golden UInt64 = 0x9e3779b97f4a7c15
-    let m63 UInt64 = 63
-    let m1023 UInt64 = 1023
-    let m15 UInt64 = 15
-    let m3 UInt64 = 3
-    let m65535 UInt64 = 65535
-    let s8 UInt64 = 8
-    let s20 UInt64 = 20
-    let c17 UInt64 = 17
-    let c256 UInt64 = 256
-    let c5 UInt64 = 5
-    let u0 UInt64 = 0
+    var state u64 = 0x243f6a8885a308d3u64
+    let golden u64 = 0x9e3779b97f4a7c15u64
+    let m63 u64 = 63u64
+    let m1023 u64 = 1023u64
+    let m15 u64 = 15u64
+    let m3 u64 = 3u64
+    let m65535 u64 = 65535u64
+    let s8 u64 = 8u64
+    let s20 u64 = 20u64
+    let c17 u64 = 17u64
+    let c256 u64 = 256u64
+    let c5 u64 = 5u64
+    let u0 u64 = 0u64
 
-    var matched UInt64 = 0
-    var rec_hash UInt64 = 0xcbf29ce484222325
+    var matched u64 = 0u64
+    var rec_hash u64 = 0xcbf29ce484222325u64
 
     var j = 0
-    while j < n {
+    while j < n
+        invariant j >= 0 && j <= n && len(buckets) == 64
+    {
         state = state.wrapping_add(golden)
         let r = mix64(state)
         let tenant = r & m63
         let score = (r >> s8) & m1023
         let flags = (r >> s20) & m15
-        let payload = r ^ j.wrapping_as(UInt64).wrapping_mul(golden)
+        let payload = r ^ j.wrapping_as(u64).wrapping_mul(golden)
 
         if (flags & m3) != u0 && score >= c256 && (tenant % c5) != u0 {
             matched = matched.wrapping_add(u1)
-            let ti = tenant.wrapping_as(Int)
+            let ti = tenant.wrapping_as(int) & 63
             let cur = buckets[ti]
             buckets[ti] = cur.wrapping_add(score.wrapping_mul(c17).wrapping_add(payload & m65535))
             rec_hash = fnv_u32_le(rec_hash, payload)
@@ -143,41 +166,32 @@ fn run_kernel(n Int) (UInt64, UInt64, UInt64) {
         j += 1
     }
 
-    let c_mix UInt64 = 0xbf58476d1ce4e5b9
+    let c_mix u64 = 0xbf58476d1ce4e5b9u64
     var final_h = prime_hash ^ rec_hash ^ prime_count.wrapping_mul(golden) ^ matched.wrapping_mul(c_mix)
     b = 0
-    while b < 64 {
+    while b < 64
+        invariant b >= 0 && b <= 64 && len(buckets) == 64
+    {
         final_h = fnv_u64_le(final_h, buckets[b])
         b += 1
     }
-    (final_h, prime_count, matched)
+    KernelResult { chk = final_h, primes = prime_count, matched = matched }
 }
 
-pub fn main() Int {
+pub fn main() int {
     var n = 200000
     if let Some(q) = env.Env.get("BENCH_QUICK") {
         if q == "1" {
             n = 40000
         }
     }
-    let argv = args.argv()
-    if len(argv) > 1 {
-        match argv[1].parse_int() {
-            Ok(v) => {
-                if v >= 2 {
-                    n = v
-                }
-            }
-            Err(_) => {}
-        }
-    }
 
     let t0 = time.monotonic_ns()
-    let (chk, primes, matched) = run_kernel(n)
+    let res = run_kernel(n)
     let elapsed = time.monotonic_ns() - t0
-    let hex = to_hex16(chk)
+    let hex = to_hex16(res.chk)
 
-    io.println(f"RESULT wasm_kernel checksum={hex} ops={n} elapsed_ns={elapsed} primes={primes} matched={matched}")
+    io.println(f"RESULT wasm_kernel checksum={hex} ops={n} elapsed_ns={elapsed} primes={res.primes} matched={res.matched}")
     io.println(f"CHECKSUM {hex}")
     0
 }

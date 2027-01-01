@@ -195,8 +195,9 @@ func sortCompilers(comps []string) {
 		"llgo-o3": 3,
 		"clang":   4,
 		"clang++": 5,
-		"rustc":   6,
-		"zig":     7,
+		"carve":   6,
+		"rustc":   7,
+		"zig":     8,
 	}
 	sort.Slice(comps, func(i, j int) bool {
 		oi, oki := order[comps[i]]

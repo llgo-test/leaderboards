@@ -7,6 +7,7 @@
     "llgo-o3",
     "clang",
     "clang++",
+    "carve",
     "rustc",
     "zig",
     "blood",
@@ -38,11 +39,10 @@
             "_main.dotAutoVecF64"
           ],
           "matched_ops": [
-            "fmla.2d x2",
             "fmul.2d x4"
           ],
-          "match_count": 6,
-          "detail": "fmla.2d x2, fmul.2d x4"
+          "match_count": 4,
+          "detail": "fmul.2d x4"
         },
         {
           "compiler": "llgo-o3",
@@ -51,11 +51,10 @@
             "_main.dotAutoVecF64"
           ],
           "matched_ops": [
-            "fmla.2d x2",
             "fmul.2d x4"
           ],
-          "match_count": 6,
-          "detail": "fmla.2d x2, fmul.2d x4"
+          "match_count": 4,
+          "detail": "fmul.2d x4"
         },
         {
           "compiler": "clang",
@@ -64,10 +63,10 @@
             "_dot_autovec_f64"
           ],
           "matched_ops": [
-            "fmul.2d x16"
+            "fmul.2d x8"
           ],
-          "match_count": 16,
-          "detail": "fmul.2d x16"
+          "match_count": 8,
+          "detail": "fmul.2d x8"
         },
         {
           "compiler": "clang++",
@@ -76,11 +75,19 @@
             "_dot_autovec_f64"
           ],
           "matched_ops": [
-            "fmla.2d x2",
-            "fmul.2d x20"
+            "fmul.2d x12"
           ],
-          "match_count": 22,
-          "detail": "fmla.2d x2, fmul.2d x20"
+          "match_count": 12,
+          "detail": "fmul.2d x12"
+        },
+        {
+          "compiler": "carve",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_dot_autovec_f64"
+          ],
+          "match_count": 0,
+          "detail": "scalar/software fallback (0/2 hw ops)"
         },
         {
           "compiler": "rustc",
@@ -119,9 +126,12 @@
         },
         {
           "compiler": "taut",
-          "status": "MISSING",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_dot_autovec_f64"
+          ],
           "match_count": 0,
-          "detail": "target symbol not found"
+          "detail": "scalar/software fallback (0/2 hw ops)"
         }
       ]
     },
@@ -175,10 +185,10 @@
             "_dot_autovec_f32"
           ],
           "matched_ops": [
-            "fmul.4s x16"
+            "fmul.4s x8"
           ],
-          "match_count": 16,
-          "detail": "fmul.4s x16"
+          "match_count": 8,
+          "detail": "fmul.4s x8"
         },
         {
           "compiler": "clang++",
@@ -187,10 +197,20 @@
             "_dot_autovec_f32"
           ],
           "matched_ops": [
-            "fmul.4s x25"
+            "fmla.4s x1",
+            "fmul.4s x13"
           ],
-          "match_count": 25,
-          "detail": "fmul.4s x25"
+          "match_count": 14,
+          "detail": "fmla.4s x1, fmul.4s x13"
+        },
+        {
+          "compiler": "carve",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_dot_autovec_f32"
+          ],
+          "match_count": 0,
+          "detail": "scalar/software fallback (0/2 hw ops)"
         },
         {
           "compiler": "rustc",
@@ -225,9 +245,12 @@
         },
         {
           "compiler": "taut",
-          "status": "MISSING",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_dot_autovec_f32"
+          ],
           "match_count": 0,
-          "detail": "target symbol not found"
+          "detail": "scalar/software fallback (0/2 hw ops)"
         }
       ]
     },
@@ -295,6 +318,15 @@
           "detail": "fmla.4s x5"
         },
         {
+          "compiler": "carve",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_saxpy_autovec_f32"
+          ],
+          "match_count": 0,
+          "detail": "scalar/software fallback (0/2 hw ops)"
+        },
+        {
           "compiler": "rustc",
           "status": "PASS",
           "matched_symbols": [
@@ -331,12 +363,16 @@
         },
         {
           "compiler": "taut",
-          "status": "FALLBACK",
+          "status": "PASS",
           "matched_symbols": [
             "_saxpy_autovec_f32"
           ],
-          "match_count": 0,
-          "detail": "scalar/software fallback (0/2 hw ops)"
+          "matched_ops": [
+            "fadd.4s x5",
+            "fmul.4s x5"
+          ],
+          "match_count": 10,
+          "detail": "fadd.4s x5, fmul.4s x5"
         }
       ]
     },
@@ -408,6 +444,19 @@
           "detail": "add.4s x8, addv.4s x2"
         },
         {
+          "compiler": "carve",
+          "status": "PASS",
+          "matched_symbols": [
+            "_sum_autovec_i32"
+          ],
+          "matched_ops": [
+            "add.4s x8",
+            "addv.4s x1"
+          ],
+          "match_count": 9,
+          "detail": "add.4s x8, addv.4s x1"
+        },
+        {
           "compiler": "rustc",
           "status": "PASS",
           "matched_symbols": [
@@ -444,9 +493,12 @@
         },
         {
           "compiler": "taut",
-          "status": "MISSING",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_sum_autovec_i32"
+          ],
           "match_count": 0,
-          "detail": "target symbol not found"
+          "detail": "scalar/software fallback (0/1 hw ops)"
         }
       ]
     },
@@ -516,6 +568,15 @@
           ],
           "match_count": 6,
           "detail": "add.16b x4, cmhi.16b x2"
+        },
+        {
+          "compiler": "carve",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_ascii_upper_autovec"
+          ],
+          "match_count": 0,
+          "detail": "scalar/software fallback (0/1 hw ops)"
         },
         {
           "compiler": "rustc",
@@ -626,6 +687,18 @@
           "detail": "fmadd x1"
         },
         {
+          "compiler": "carve",
+          "status": "PASS",
+          "matched_symbols": [
+            "_hw_fma_loop"
+          ],
+          "matched_ops": [
+            "fmadd x2"
+          ],
+          "match_count": 2,
+          "detail": "fmadd x2"
+        },
+        {
           "compiler": "rustc",
           "status": "PASS",
           "matched_symbols": [
@@ -663,12 +736,15 @@
         },
         {
           "compiler": "taut",
-          "status": "FALLBACK",
+          "status": "PASS",
           "matched_symbols": [
             "_hw_fma_loop"
           ],
-          "match_count": 0,
-          "detail": "scalar/software fallback (0/1 hw ops)"
+          "matched_ops": [
+            "fmadd x2"
+          ],
+          "match_count": 2,
+          "detail": "fmadd x2"
         }
       ]
     },
@@ -736,6 +812,20 @@
         },
         {
           "compiler": "clang++",
+          "status": "PASS",
+          "matched_symbols": [
+            "_hw_bits_loop"
+          ],
+          "matched_ops": [
+            "clz x2",
+            "cnt.8b x1",
+            "rbit x1"
+          ],
+          "match_count": 4,
+          "detail": "clz x2, cnt.8b x1, rbit x1"
+        },
+        {
+          "compiler": "carve",
           "status": "PASS",
           "matched_symbols": [
             "_hw_bits_loop"
@@ -883,6 +973,15 @@
           "detail": "crc32cb x8, crc32cx x1"
         },
         {
+          "compiler": "carve",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_hw_crc32c"
+          ],
+          "match_count": 0,
+          "detail": "scalar/software fallback (0/1 hw ops)"
+        },
+        {
           "compiler": "rustc",
           "status": "PASS",
           "matched_symbols": [
@@ -988,6 +1087,12 @@
           "detail": "target symbol not found"
         },
         {
+          "compiler": "carve",
+          "status": "MISSING",
+          "match_count": 0,
+          "detail": "target symbol not found"
+        },
+        {
           "compiler": "rustc",
           "status": "FALLBACK",
           "matched_symbols": [
@@ -1060,11 +1165,11 @@
           "compiler": "llgo",
           "status": "PASS",
           "matched_symbols": [
-            "_(*crypto/internal/fips140/aes.Block).Encrypt",
-            "_(*crypto/internal/fips140/aes.CBCEncrypter).CryptBlocks",
             "_crypto/internal/fips140/aes.encryptBlockAsm",
             "_crypto/internal/fips140/aes/gcm.gcmAesData",
-            "_crypto/internal/fips140/aes/gcm.gcmAesEnc"
+            "_crypto/internal/fips140/aes/gcm.gcmAesEnc",
+            "_(*crypto/internal/fips140/aes.Block).Encrypt",
+            "_(*crypto/internal/fips140/aes.CBCEncrypter).CryptBlocks"
           ],
           "matched_ops": [
             "aese x154",
@@ -1079,11 +1184,11 @@
           "compiler": "llgo-o3",
           "status": "PASS",
           "matched_symbols": [
-            "_(*crypto/internal/fips140/aes.Block).Encrypt",
-            "_(*crypto/internal/fips140/aes.CBCEncrypter).CryptBlocks",
             "_crypto/internal/fips140/aes.encryptBlockAsm",
             "_crypto/internal/fips140/aes/gcm.gcmAesData",
-            "_crypto/internal/fips140/aes/gcm.gcmAesEnc"
+            "_crypto/internal/fips140/aes/gcm.gcmAesEnc",
+            "_(*crypto/internal/fips140/aes.Block).Encrypt",
+            "_(*crypto/internal/fips140/aes.CBCEncrypter).CryptBlocks"
           ],
           "matched_ops": [
             "aese x154",
@@ -1102,6 +1207,12 @@
         },
         {
           "compiler": "clang++",
+          "status": "MISSING",
+          "match_count": 0,
+          "detail": "target symbol not found"
+        },
+        {
+          "compiler": "carve",
           "status": "MISSING",
           "match_count": 0,
           "detail": "target symbol not found"

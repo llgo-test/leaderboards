@@ -146,6 +146,22 @@
       "notes": "C++20 baseline compiled with -O3 -std=c++20 -fno-fast-math."
     },
     {
+      "id": "carve",
+      "display_name": "Carve (C++20)",
+      "family": "systems",
+      "language": "C++",
+      "color_hex": "#D946EF",
+      "detect_bin": "carve++",
+      "env_override": "CARVE_BIN",
+      "version_args": ["--version"],
+      "source_key": "cpp_sources",
+      "build_mode": "carve",
+      "wasm_supported": false,
+      "install_recipe": "Build from https://github.com/taut-lang/carve and set CARVE_BIN",
+      "homepage": "https://github.com/taut-lang/carve",
+      "notes": "Formally verified Pure-Taut C/C++23 compiler targeting Kova zero-LLVM native backend."
+    },
+    {
       "id": "rustc",
       "display_name": "Rust (rustc)",
       "family": "systems",

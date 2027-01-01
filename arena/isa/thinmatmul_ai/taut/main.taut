@@ -5,17 +5,15 @@ import std.time as time
 import std.math as math
 import std.text as text
 
-const FNV_PRIME UInt64 = 1099511628211
+const FNV_PRIME u64 = 1099511628211u64
 
-fn fnv_offset() UInt64 {
-    let hi UInt64 = 0xcbf29ce4
-    let lo UInt64 = 0x84222325
-    wrapping {
-        (hi << 32) | lo
-    }
+pure fn fnv_offset() u64
+    ensures result == 0xcbf29ce484222325u64
+{
+    0xcbf29ce484222325u64
 }
 
-fn hex_digit(n UInt64) Text {
+pure fn hex_digit(n u64) Text {
     match n {
         0 => "0"
         1 => "1"
@@ -36,26 +34,30 @@ fn hex_digit(n UInt64) Text {
     }
 }
 
-fn fmt_hex16(v UInt64) Text {
+pure fn fmt_hex16(v u64) Text
+    ensures len(result) >= 0
+{
     var out = ""
-    var shift UInt64 = 60
+    var shift u64 = 60u64
     var i = 0
-    while i < 16 {
-        let nib = (v >> shift) & 15
+    while i < 16
+        invariant i >= 0 && i <= 16
+    {
+        let nib = (v >> shift) & 15u64
         out = out ++ hex_digit(nib)
-        if shift >= 4 {
-            shift = shift - 4
+        if shift >= 4u64 {
+            shift = shift - 4u64
         }
         i += 1
     }
     out
 }
 
-pure fn zeros_f32(n Int) List[Float32]
+pure fn zeros_f32(n int) List[f32]
     requires n >= 0 && n <= 4194304
     ensures len(result) == n
 {
-    var out List[Float32] = []
+    var out List[f32] = []
     var i = 0
     while i < n
         invariant i >= 0 && i <= n && len(out) == i
@@ -66,7 +68,7 @@ pure fn zeros_f32(n Int) List[Float32]
     out
 }
 
-pure fn gemm_f32(inout c List[Float32], a List[Float32], a_off Int, b List[Float32], m Int, k Int, n Int)
+pure fn gemm_f32(inout c List[f32], a List[f32], a_off int, b List[f32], m int, k int, n int)
     requires m >= 1 && m <= 4096 && k >= 1 && k <= 4096 && n >= 1 && n <= 4096
     requires a_off >= 0 && a_off <= 65536
     requires len(a) >= a_off + m * k
@@ -106,7 +108,7 @@ pure fn gemm_f32(inout c List[Float32], a List[Float32], a_off Int, b List[Float
     }
 }
 
-pure fn relu2_gate_f32(inout dst List[Float32], src List[Float32], src_off Int, n Int)
+pure fn relu2_gate_f32(inout dst List[f32], src List[f32], src_off int, n int)
     requires n >= 1 && n <= 1048576
     requires src_off >= 0 && src_off <= 65536
     requires len(src) >= src_off + n
@@ -127,7 +129,7 @@ pure fn relu2_gate_f32(inout dst List[Float32], src List[Float32], src_off Int, 
     }
 }
 
-pure fn softmax_rows_f32(inout dst List[Float32], src List[Float32], src_off Int, rows Int, cols Int)
+pure fn softmax_rows_f32(inout dst List[f32], src List[f32], src_off int, rows int, cols int)
     requires rows >= 1 && rows <= 16384 && cols >= 1 && cols <= 16384
     requires src_off >= 0 && src_off <= 1048576
     requires len(src) >= src_off + rows * cols
@@ -151,17 +153,17 @@ pure fn softmax_rows_f32(inout dst List[Float32], src List[Float32], src_off Int
             }
             c += 1
         }
-        var sum Float32 = 0.0f32
+        var sum f32 = 0.0f32
         var c2 = 0
         while c2 < cols
             invariant c2 >= 0 && c2 <= cols && len(dst) == rows * cols && len(src) >= src_off + rows * cols
         {
-            let e = (src[s_base + c2] - max_v).as(Float).exp().as!(Float32)
+            let e = (src[s_base + c2] - max_v).as(f64).exp().as!(f32)
             dst[d_base + c2] = e
             sum = sum + e
             c2 += 1
         }
-        let inv Float32 = 1.0f32 / sum
+        let inv f32 = 1.0f32 / sum
         var c3 = 0
         while c3 < cols
             invariant c3 >= 0 && c3 <= cols && len(dst) == rows * cols
@@ -173,7 +175,7 @@ pure fn softmax_rows_f32(inout dst List[Float32], src List[Float32], src_off Int
     }
 }
 
-pure fn row_expectation_q100(p List[Float32], base Int, cols Int) Int
+pure fn row_expectation_q100(p List[f32], base int, cols int) int
     requires base >= 0 && cols >= 1 && cols <= 16384 && base + cols <= len(p)
 {
     var dot = 0.0
@@ -181,7 +183,7 @@ pure fn row_expectation_q100(p List[Float32], base Int, cols Int) Int
     while c < cols
         invariant c >= 0 && c <= cols && base + cols <= len(p)
     {
-        dot = dot + p[base + c].as(Float) * ((c + 1).as(Float))
+        dot = dot + p[base + c].as(f64) * ((c + 1).as(f64))
         c += 1
     }
     math.round(dot * 100.0).to_int()
@@ -231,7 +233,7 @@ fn main() {
             invariant kk >= 0 && kk <= k && len(a) == (m + 8) * k
         {
             let iv = ((r * 7 + kk * 13) & 15) - 8
-            a[r * k + kk] = ((iv.as(Float)) * 0.125).as!(Float32)
+            a[r * k + kk] = ((iv.as(f64)) * 0.125).as!(f32)
             kk += 1
         }
         r += 1
@@ -246,7 +248,7 @@ fn main() {
             invariant j >= 0 && j <= n && len(b) == k * n
         {
             let iv = ((kk2 * 11 + j * 5) & 15) - 8
-            b[kk2 * n + j] = ((iv.as(Float)) * 0.125).as!(Float32)
+            b[kk2 * n + j] = ((iv.as(f64)) * 0.125).as!(f32)
             j += 1
         }
         kk2 += 1
@@ -261,10 +263,17 @@ fn main() {
         invariant it >= 0 && it <= gemm_iters && len(c) == mn && len(a) == (m + 8) * k && len(b) == k * n
     {
         let off = it & 7
-        gemm_f32(c, a, off * k, b, m, k, n)
-        let q = (c[(it * 97) % mn].as(Float) * 64.0).to_int()
+        let a_off = off * k
+        if m >= 1 && m <= 4096 && k >= 1 && k <= 4096 && n >= 1 && n <= 4096
+            && a_off >= 0 && a_off <= 65536 && len(a) >= a_off + m * k
+            && len(b) >= k * n && len(c) == m * n
+        {
+            gemm_f32(c, a, a_off, b, m, k, n)
+        }
+        let ci = if mn > 0 { (it * 97) % mn } else { 0 }
+        let q = if ci >= 0 && ci < len(c) { (c[ci].as(f64) * 64.0).to_int() } else { 0 }
         wrapping {
-            iter_hash = (iter_hash ^ (q.as!(UInt64))) * FNV_PRIME
+            iter_hash = (iter_hash ^ q.wrapping_as(u64)) * FNV_PRIME
         }
         it += 1
     }
@@ -274,9 +283,9 @@ fn main() {
     while idx < mn
         invariant idx >= 0 && idx <= mn && len(c) == mn
     {
-        let q = (c[idx].as(Float) * 64.0).to_int()
+        let q = (c[idx].as(f64) * 64.0).to_int()
         wrapping {
-            c_gemm = (c_gemm ^ (q.as!(UInt64))) * FNV_PRIME
+            c_gemm = (c_gemm ^ q.wrapping_as(u64)) * FNV_PRIME
         }
         idx += 1
     }
@@ -291,7 +300,7 @@ fn main() {
         invariant gi >= 0 && gi <= gate_n + 16 && len(gx) == gate_n + 16
     {
         let iv = ((gi * 19 + 5) & 31) - 16
-        gx[gi] = ((iv.as(Float)) * 0.25).as!(Float32)
+        gx[gi] = ((iv.as(f64)) * 0.25).as!(f32)
         gi += 1
     }
     var gy = zeros_f32(gate_n)
@@ -303,9 +312,10 @@ fn main() {
     {
         let off = it2 & 7
         relu2_gate_f32(gy, gx, off, gate_n)
-        let q = (gy[(it2 * 131) % gate_n].as(Float) * 16.0).to_int()
+        let gi2 = if gate_n > 0 { (it2 * 131) % gate_n } else { 0 }
+        let q = if gi2 >= 0 && gi2 < len(gy) { (gy[gi2].as(f64) * 16.0).to_int() } else { 0 }
         wrapping {
-            iter_hash = (iter_hash ^ (q.as!(UInt64))) * FNV_PRIME
+            iter_hash = (iter_hash ^ q.wrapping_as(u64)) * FNV_PRIME
         }
         it2 += 1
     }
@@ -315,9 +325,9 @@ fn main() {
     while gi3 < gate_n
         invariant gi3 >= 0 && gi3 <= gate_n && len(gy) == gate_n
     {
-        let q = (gy[gi3].as(Float) * 16.0).to_int()
+        let q = (gy[gi3].as(f64) * 16.0).to_int()
         wrapping {
-            c_relu = (c_relu ^ (q.as!(UInt64))) * FNV_PRIME
+            c_relu = (c_relu ^ q.wrapping_as(u64)) * FNV_PRIME
         }
         gi3 += 1
     }
@@ -335,7 +345,7 @@ fn main() {
             invariant sc >= 0 && sc <= sm_cols && len(sx) == (sm_rows + 8) * sm_cols
         {
             let iv = ((sr * 17 + sc * 13 + 3) & 31) - 16
-            sx[sr * sm_cols + sc] = ((iv.as(Float)) * 0.25).as!(Float32)
+            sx[sr * sm_cols + sc] = ((iv.as(f64)) * 0.25).as!(f32)
             sc += 1
         }
         sr += 1
@@ -349,11 +359,22 @@ fn main() {
         invariant it3 >= 0 && it3 <= sm_iters && len(sy) == sm_total && len(sx) == (sm_rows + 8) * sm_cols
     {
         let off = it3 & 7
-        softmax_rows_f32(sy, sx, off * sm_cols, sm_rows, sm_cols)
-        let rr = (it3 * 7) % sm_rows
-        let q = row_expectation_q100(sy, rr * sm_cols, sm_cols)
+        let s_off = off * sm_cols
+        if sm_rows >= 1 && sm_rows <= 16384 && sm_cols >= 1 && sm_cols <= 16384
+            && s_off >= 0 && s_off <= 1048576 && len(sx) >= s_off + sm_rows * sm_cols
+            && len(sy) == sm_rows * sm_cols
+        {
+            softmax_rows_f32(sy, sx, s_off, sm_rows, sm_cols)
+        }
+        let rr = if sm_rows > 0 { (it3 * 7) % sm_rows } else { 0 }
+        let base_rr = rr * sm_cols
+        let q = if base_rr >= 0 && sm_cols >= 1 && sm_cols <= 16384 && base_rr + sm_cols <= len(sy) {
+            row_expectation_q100(sy, base_rr, sm_cols)
+        } else {
+            0
+        }
         wrapping {
-            iter_hash = (iter_hash ^ (q.as!(UInt64))) * FNV_PRIME
+            iter_hash = (iter_hash ^ q.wrapping_as(u64)) * FNV_PRIME
         }
         it3 += 1
     }
@@ -363,9 +384,14 @@ fn main() {
     while sr2 < sm_rows
         invariant sr2 >= 0 && sr2 <= sm_rows && len(sy) == sm_total
     {
-        let q = row_expectation_q100(sy, sr2 * sm_cols, sm_cols)
+        let base_sr = sr2 * sm_cols
+        let q = if base_sr >= 0 && sm_cols >= 1 && sm_cols <= 16384 && base_sr + sm_cols <= len(sy) {
+            row_expectation_q100(sy, base_sr, sm_cols)
+        } else {
+            0
+        }
         wrapping {
-            c_soft = (c_soft ^ (q.as!(UInt64))) * FNV_PRIME
+            c_soft = (c_soft ^ q.wrapping_as(u64)) * FNV_PRIME
         }
         sr2 += 1
     }

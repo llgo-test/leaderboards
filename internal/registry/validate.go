@@ -41,6 +41,7 @@ var (
 		"gccgo":    true,
 		"clang":    true,
 		"clang++":  true,
+		"carve":    true,
 		"rustc":    true,
 		"zig":      true,
 		"blood":    true,
