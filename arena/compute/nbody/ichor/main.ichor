@@ -1,0 +1,153 @@
+// arena/compute/nbody/ichor/main.ichor
+use std.math
+
+fn round_i64(x: f64) -> i64 {
+    if x >= 0.0 { (x + 0.5) as i64 } else { (x - 0.5) as i64 }
+}
+
+fn fmt_fixed9(v: f64) -> str {
+    var neg: i64 = 0
+    var a = v
+    if a < 0.0 {
+        neg = 1
+        a = -a
+    }
+    let scaled = round_i64(a * 1.0e9)
+    let whole = scaled / 1_000_000_000
+    let frac = scaled % 1_000_000_000
+    var sb = StringBuilder.with_capacity(32)
+    if neg == 1 { sb.push_str("-") }
+    sb.push_i64(whole)
+    sb.push_str(".")
+    var div: i64 = 100_000_000
+    while div >= 1 {
+        let d = (frac / div) % 10
+        sb.push_i64(d)
+        div = div / 10
+    }
+    sb.finish()
+}
+
+fn parse_i64_or(s: str, def: i64) -> i64 {
+    let n = str.len(s)
+    if n == 0 { return def }
+    var i: i64 = 0
+    var acc: i64 = 0
+    while i < n {
+        let ch = str.byte_at(s, i)
+        if ch < 48 || ch > 57 { return def }
+        acc = acc * 10 + (ch - 48)
+        i += 1
+    }
+    acc
+}
+
+fn advance(x: Vec[f64], y: Vec[f64], z: Vec[f64], vx: Vec[f64], vy: Vec[f64], vz: Vec[f64], mass: Vec[f64], dt: f64) {
+    for i in 0..5 {
+        var j: i64 = i + 1
+        while j < 5 {
+            let dx = x[i] - x[j]
+            let dy = y[i] - y[j]
+            let dz = z[i] - z[j]
+            let d2 = dx * dx + dy * dy + dz * dz
+            let mag = dt / (d2 * math.sqrt(d2))
+            let mj = mass[j] * mag
+            let mi = mass[i] * mag
+            vx[i] = vx[i] - dx * mj
+            vy[i] = vy[i] - dy * mj
+            vz[i] = vz[i] - dz * mj
+            vx[j] = vx[j] + dx * mi
+            vy[j] = vy[j] + dy * mi
+            vz[j] = vz[j] + dz * mi
+            j += 1
+        }
+    }
+    for i in 0..5 {
+        x[i] = x[i] + dt * vx[i]
+        y[i] = y[i] + dt * vy[i]
+        z[i] = z[i] + dt * vz[i]
+    }
+}
+
+fn energy(x: Vec[f64], y: Vec[f64], z: Vec[f64], vx: Vec[f64], vy: Vec[f64], vz: Vec[f64], mass: Vec[f64]) -> f64 {
+    var e: f64 = 0.0
+    for i in 0..5 {
+        e += 0.5 * mass[i] * (vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i])
+        var j: i64 = i + 1
+        while j < 5 {
+            let dx = x[i] - x[j]
+            let dy = y[i] - y[j]
+            let dz = z[i] - z[j]
+            e -= (mass[i] * mass[j]) / math.sqrt(dx * dx + dy * dy + dz * dz)
+            j += 1
+        }
+    }
+    e
+}
+
+pub fn main() -> i64 {
+    var n: i64 = 5_000_000
+    if sys.argc() > 1 {
+        let parsed = parse_i64_or(sys.arg(1), 0)
+        if parsed > 0 { n = parsed }
+    }
+    let pi: f64 = 3.141592653589793
+    let solar_mass: f64 = 4.0 * pi * pi
+    let dpy: f64 = 365.24
+
+    var x: Vec[f64] = Vec.with_capacity(5)
+    var y: Vec[f64] = Vec.with_capacity(5)
+    var z: Vec[f64] = Vec.with_capacity(5)
+    var vx: Vec[f64] = Vec.with_capacity(5)
+    var vy: Vec[f64] = Vec.with_capacity(5)
+    var vz: Vec[f64] = Vec.with_capacity(5)
+    var mass: Vec[f64] = Vec.with_capacity(5)
+
+    x.push(0.0); x.push(4.84143144246472090e+00); x.push(8.34336671824457987e+00); x.push(1.28943695621391310e+01); x.push(1.53796971148509165e+01)
+    y.push(0.0); y.push(-1.16032004402742839e+00); y.push(4.12479856412430479e+00); y.push(-1.51111514016986312e+01); y.push(-2.59193146099879641e+01)
+    z.push(0.0); z.push(-1.03622044471123109e-01); z.push(-4.03523417114321381e-01); z.push(-2.23307578892655734e-01); z.push(1.79258772950371181e-01)
+    vx.push(0.0); vx.push(1.66007664274403694e-03 * dpy); vx.push(-2.76742510726862411e-03 * dpy); vx.push(2.96460137564761618e-03 * dpy); vx.push(2.68067772490389322e-03 * dpy)
+    vy.push(0.0); vy.push(7.69901118419740425e-03 * dpy); vy.push(4.99852801234917238e-03 * dpy); vy.push(2.37847173959480950e-03 * dpy); vy.push(1.62824170038242295e-03 * dpy)
+    vz.push(0.0); vz.push(-6.90460016972063023e-05 * dpy); vz.push(2.30417297573763929e-05 * dpy); vz.push(-2.96589568540237556e-05 * dpy); vz.push(-9.51592254519715870e-05 * dpy)
+    mass.push(solar_mass); mass.push(9.54791938424326609e-04 * solar_mass); mass.push(2.85885980666130812e-04 * solar_mass); mass.push(4.36624404335156298e-05 * solar_mass); mass.push(5.15138902046611451e-05 * solar_mass)
+
+    var px: f64 = 0.0
+    var py: f64 = 0.0
+    var pz: f64 = 0.0
+    for i in 0..5 {
+        px += vx[i] * mass[i]
+        py += vy[i] * mass[i]
+        pz += vz[i] * mass[i]
+    }
+    vx[0] = -px / solar_mass
+    vy[0] = -py / solar_mass
+    vz[0] = -pz / solar_mass
+
+    let e0 = energy(x, y, z, vx, vy, vz, mass)
+    let t0 = time.now_ns()
+    for _ in 0..n {
+        advance(x, y, z, vx, vy, vz, mass, 0.01)
+    }
+    let elapsed = time.now_ns() - t0
+    let e1 = energy(x, y, z, vx, vy, vz, mass)
+
+    var chk_sb = StringBuilder.with_capacity(64)
+    chk_sb.push_str(fmt_fixed9(e0))
+    chk_sb.push_str("_")
+    chk_sb.push_str(fmt_fixed9(e1))
+    let chk = chk_sb.finish()
+
+    var sb = StringBuilder.with_capacity(128)
+    sb.push_str("RESULT nbody checksum=")
+    sb.push_str(chk)
+    sb.push_str(" ops=")
+    sb.push_i64(n)
+    sb.push_str(" elapsed_ns=")
+    sb.push_i64(elapsed)
+    println(sb.finish())
+    var sb2 = StringBuilder.with_capacity(64)
+    sb2.push_str("CHECKSUM ")
+    sb2.push_str(chk)
+    println(sb2.finish())
+    0
+}

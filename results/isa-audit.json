@@ -10,7 +10,9 @@
     "rustc",
     "zig",
     "blood",
-    "marmot",
+    "gantry",
+    "grace",
+    "ichor",
     "taut"
   ],
   "results": [
@@ -36,12 +38,11 @@
             "_main.dotAutoVecF64"
           ],
           "matched_ops": [
-            "fadd.2d x1",
-            "fmla.2d x1",
+            "fmla.2d x2",
             "fmul.2d x4"
           ],
           "match_count": 6,
-          "detail": "fadd.2d x1, fmla.2d x1, fmul.2d x4"
+          "detail": "fmla.2d x2, fmul.2d x4"
         },
         {
           "compiler": "llgo-o3",
@@ -50,12 +51,11 @@
             "_main.dotAutoVecF64"
           ],
           "matched_ops": [
-            "fadd.2d x1",
-            "fmla.2d x1",
+            "fmla.2d x2",
             "fmul.2d x4"
           ],
           "match_count": 6,
-          "detail": "fadd.2d x1, fmla.2d x1, fmul.2d x4"
+          "detail": "fmla.2d x2, fmul.2d x4"
         },
         {
           "compiler": "clang",
@@ -109,19 +109,19 @@
           "detail": "fadd.2d x3, fmul.2d x2"
         },
         {
-          "compiler": "marmot",
-          "status": "MISSING",
-          "match_count": 0,
-          "detail": "target symbol not found"
-        },
-        {
-          "compiler": "taut",
+          "compiler": "gantry",
           "status": "FALLBACK",
           "matched_symbols": [
-            "_dot_autovec_f64"
+            "_go_dotAutoVecF64"
           ],
           "match_count": 0,
           "detail": "scalar/software fallback (0/2 hw ops)"
+        },
+        {
+          "compiler": "taut",
+          "status": "MISSING",
+          "match_count": 0,
+          "detail": "target symbol not found"
         }
       ]
     },
@@ -147,10 +147,12 @@
             "_main.dotAutoVecF32"
           ],
           "matched_ops": [
-            "fmul.4s x4"
+            "fadd.4s x1",
+            "fmla.4s x1",
+            "fmul.4s x5"
           ],
-          "match_count": 4,
-          "detail": "fmul.4s x4"
+          "match_count": 7,
+          "detail": "fadd.4s x1, fmla.4s x1, fmul.4s x5"
         },
         {
           "compiler": "llgo-o3",
@@ -159,10 +161,12 @@
             "_main.dotAutoVecF32"
           ],
           "matched_ops": [
-            "fmul.4s x4"
+            "fadd.4s x1",
+            "fmla.4s x1",
+            "fmul.4s x5"
           ],
-          "match_count": 4,
-          "detail": "fmul.4s x4"
+          "match_count": 7,
+          "detail": "fadd.4s x1, fmla.4s x1, fmul.4s x5"
         },
         {
           "compiler": "clang",
@@ -183,12 +187,10 @@
             "_dot_autovec_f32"
           ],
           "matched_ops": [
-            "fadd.4s x1",
-            "fmla.4s x1",
             "fmul.4s x25"
           ],
-          "match_count": 27,
-          "detail": "fadd.4s x1, fmla.4s x1, fmul.4s x25"
+          "match_count": 25,
+          "detail": "fmul.4s x25"
         },
         {
           "compiler": "rustc",
@@ -213,19 +215,19 @@
           "detail": "scalar/software fallback (0/2 hw ops)"
         },
         {
-          "compiler": "marmot",
-          "status": "MISSING",
-          "match_count": 0,
-          "detail": "target symbol not found"
-        },
-        {
-          "compiler": "taut",
+          "compiler": "gantry",
           "status": "FALLBACK",
           "matched_symbols": [
-            "_dot_autovec_f32"
+            "_go_dotAutoVecF32"
           ],
           "match_count": 0,
           "detail": "scalar/software fallback (0/2 hw ops)"
+        },
+        {
+          "compiler": "taut",
+          "status": "MISSING",
+          "match_count": 0,
+          "detail": "target symbol not found"
         }
       ]
     },
@@ -251,10 +253,10 @@
             "_main.saxpyAutoVecF32"
           ],
           "matched_ops": [
-            "fmla.4s x4"
+            "fmla.4s x5"
           ],
-          "match_count": 4,
-          "detail": "fmla.4s x4"
+          "match_count": 5,
+          "detail": "fmla.4s x5"
         },
         {
           "compiler": "llgo-o3",
@@ -263,10 +265,10 @@
             "_main.saxpyAutoVecF32"
           ],
           "matched_ops": [
-            "fmla.4s x4"
+            "fmla.4s x5"
           ],
-          "match_count": 4,
-          "detail": "fmla.4s x4"
+          "match_count": 5,
+          "detail": "fmla.4s x5"
         },
         {
           "compiler": "clang",
@@ -315,10 +317,17 @@
           "detail": "scalar/software fallback (0/2 hw ops)"
         },
         {
-          "compiler": "marmot",
-          "status": "MISSING",
-          "match_count": 0,
-          "detail": "target symbol not found"
+          "compiler": "gantry",
+          "status": "PASS",
+          "matched_symbols": [
+            "_go_saxpyAutoVecF32"
+          ],
+          "matched_ops": [
+            "fadd.4s x5",
+            "fmul.4s x5"
+          ],
+          "match_count": 10,
+          "detail": "fadd.4s x5, fmul.4s x5"
         },
         {
           "compiler": "taut",
@@ -353,11 +362,11 @@
             "_main.sumAutoVecI32"
           ],
           "matched_ops": [
-            "add.4s x7",
-            "addv.4s x1"
+            "add.4s x8",
+            "addv.4s x2"
           ],
-          "match_count": 8,
-          "detail": "add.4s x7, addv.4s x1"
+          "match_count": 10,
+          "detail": "add.4s x8, addv.4s x2"
         },
         {
           "compiler": "llgo-o3",
@@ -366,11 +375,11 @@
             "_main.sumAutoVecI32"
           ],
           "matched_ops": [
-            "add.4s x7",
-            "addv.4s x1"
+            "add.4s x8",
+            "addv.4s x2"
           ],
-          "match_count": 8,
-          "detail": "add.4s x7, addv.4s x1"
+          "match_count": 10,
+          "detail": "add.4s x8, addv.4s x2"
         },
         {
           "compiler": "clang",
@@ -421,19 +430,23 @@
           "detail": "scalar/software fallback (0/1 hw ops)"
         },
         {
-          "compiler": "marmot",
-          "status": "MISSING",
-          "match_count": 0,
-          "detail": "target symbol not found"
+          "compiler": "gantry",
+          "status": "PASS",
+          "matched_symbols": [
+            "_go_sumAutoVecI32"
+          ],
+          "matched_ops": [
+            "add.4s x8",
+            "addv.4s x1"
+          ],
+          "match_count": 9,
+          "detail": "add.4s x8, addv.4s x1"
         },
         {
           "compiler": "taut",
-          "status": "FALLBACK",
-          "matched_symbols": [
-            "_sum_autovec_i32"
-          ],
+          "status": "MISSING",
           "match_count": 0,
-          "detail": "scalar/software fallback (0/1 hw ops)"
+          "detail": "target symbol not found"
         }
       ]
     },
@@ -454,21 +467,29 @@
         },
         {
           "compiler": "llgo",
-          "status": "FALLBACK",
+          "status": "PASS",
           "matched_symbols": [
             "_main.asciiUpperAutoVec"
           ],
-          "match_count": 0,
-          "detail": "scalar/software fallback (0/1 hw ops)"
+          "matched_ops": [
+            "add.16b x2",
+            "cmhi.16b x1"
+          ],
+          "match_count": 3,
+          "detail": "add.16b x2, cmhi.16b x1"
         },
         {
           "compiler": "llgo-o3",
-          "status": "FALLBACK",
+          "status": "PASS",
           "matched_symbols": [
             "_main.asciiUpperAutoVec"
           ],
-          "match_count": 0,
-          "detail": "scalar/software fallback (0/1 hw ops)"
+          "matched_ops": [
+            "add.16b x2",
+            "cmhi.16b x1"
+          ],
+          "match_count": 3,
+          "detail": "add.16b x2, cmhi.16b x1"
         },
         {
           "compiler": "clang",
@@ -519,10 +540,13 @@
           "detail": "scalar/software fallback (0/1 hw ops)"
         },
         {
-          "compiler": "marmot",
-          "status": "MISSING",
+          "compiler": "gantry",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_go_asciiUpperAutoVec"
+          ],
           "match_count": 0,
-          "detail": "target symbol not found"
+          "detail": "scalar/software fallback (0/1 hw ops)"
         },
         {
           "compiler": "taut",
@@ -626,10 +650,16 @@
           "detail": "fmadd x1"
         },
         {
-          "compiler": "marmot",
-          "status": "MISSING",
-          "match_count": 0,
-          "detail": "target symbol not found"
+          "compiler": "gantry",
+          "status": "PASS",
+          "matched_symbols": [
+            "_go_hwFMALoop"
+          ],
+          "matched_ops": [
+            "fmadd x1"
+          ],
+          "match_count": 1,
+          "detail": "fmadd x1"
         },
         {
           "compiler": "taut",
@@ -747,10 +777,18 @@
           "detail": "clz x2, cnt.8b x1, rbit x1"
         },
         {
-          "compiler": "marmot",
-          "status": "MISSING",
-          "match_count": 0,
-          "detail": "target symbol not found"
+          "compiler": "gantry",
+          "status": "PASS",
+          "matched_symbols": [
+            "_go_hwBitsLoop"
+          ],
+          "matched_ops": [
+            "clz x2",
+            "cnt.8b x1",
+            "rbit x1"
+          ],
+          "match_count": 4,
+          "detail": "clz x2, cnt.8b x1, rbit x1"
         },
         {
           "compiler": "taut",
@@ -867,7 +905,7 @@
           "detail": "scalar/software fallback (0/1 hw ops)"
         },
         {
-          "compiler": "marmot",
+          "compiler": "gantry",
           "status": "MISSING",
           "match_count": 0,
           "detail": "target symbol not found"
@@ -974,10 +1012,13 @@
           "detail": "sha256h x16, sha256h2 x16, sha256su0 x12, sha256su1 x12"
         },
         {
-          "compiler": "marmot",
-          "status": "MISSING",
+          "compiler": "gantry",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "_go_p_crypto_internal_fips140_sha256__blockGeneric"
+          ],
           "match_count": 0,
-          "detail": "target symbol not found"
+          "detail": "scalar/software fallback (0/1 hw ops)"
         },
         {
           "compiler": "taut",
@@ -1087,10 +1128,14 @@
           "detail": "aese x153, aesmc x130, pmull x50, pmull2 x12"
         },
         {
-          "compiler": "marmot",
-          "status": "MISSING",
+          "compiler": "gantry",
+          "status": "FALLBACK",
+          "matched_symbols": [
+            "___gantry_itab_p_crypto_internal_fips140_aes__Block_Encrypt",
+            "_go_p_crypto_internal_fips140_aes__NewCBCEncrypter"
+          ],
           "match_count": 0,
-          "detail": "target symbol not found"
+          "detail": "scalar/software fallback (0/1 hw ops)"
         },
         {
           "compiler": "taut",

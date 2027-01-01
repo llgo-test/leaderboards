@@ -1,0 +1,115 @@
+// arena/compute/spectralnorm/ichor/main.ichor
+use std.math
+
+fn round_i64(x: f64) -> i64 {
+    if x >= 0.0 { (x + 0.5) as i64 } else { (x - 0.5) as i64 }
+}
+
+fn fmt_fixed9(v: f64) -> str {
+    var neg: i64 = 0
+    var a = v
+    if a < 0.0 {
+        neg = 1
+        a = -a
+    }
+    let scaled = round_i64(a * 1.0e9)
+    let whole = scaled / 1_000_000_000
+    let frac = scaled % 1_000_000_000
+    var sb = StringBuilder.with_capacity(32)
+    if neg == 1 { sb.push_str("-") }
+    sb.push_i64(whole)
+    sb.push_str(".")
+    var div: i64 = 100_000_000
+    while div >= 1 {
+        let d = (frac / div) % 10
+        sb.push_i64(d)
+        div = div / 10
+    }
+    sb.finish()
+}
+
+fn parse_i64_or(s: str, def: i64) -> i64 {
+    let n = str.len(s)
+    if n == 0 { return def }
+    var i: i64 = 0
+    var acc: i64 = 0
+    while i < n {
+        let ch = str.byte_at(s, i)
+        if ch < 48 || ch > 57 { return def }
+        acc = acc * 10 + (ch - 48)
+        i += 1
+    }
+    acc
+}
+
+fn eval_a(i: i64, j: i64) -> f64 {
+    let ij = i + j
+    1.0 / (((ij * (ij + 1)) / 2 + i + 1) as f64)
+}
+
+fn times(dst: Vec[f64], src: Vec[f64], n: i64) {
+    for i in 0..n {
+        var s: f64 = 0.0
+        for j in 0..n {
+            s += eval_a(i, j) * src[j]
+        }
+        dst[i] = s
+    }
+}
+
+fn times_trans(dst: Vec[f64], src: Vec[f64], n: i64) {
+    for i in 0..n {
+        var s: f64 = 0.0
+        for j in 0..n {
+            s += eval_a(j, i) * src[j]
+        }
+        dst[i] = s
+    }
+}
+
+pub fn main() -> i64 {
+    var n: i64 = 1500
+    if sys.argc() > 1 {
+        let parsed = parse_i64_or(sys.arg(1), 0)
+        if parsed > 0 { n = parsed }
+    }
+    var u: Vec[f64] = Vec.with_capacity(n)
+    var v: Vec[f64] = Vec.with_capacity(n)
+    var tmp: Vec[f64] = Vec.with_capacity(n)
+    for _ in 0..n {
+        u.push(1.0)
+        v.push(0.0)
+        tmp.push(0.0)
+    }
+
+    let t0 = time.now_ns()
+    for _ in 0..10 {
+        times(tmp, u, n)
+        times_trans(v, tmp, n)
+        times(tmp, v, n)
+        times_trans(u, tmp, n)
+    }
+    var vbv: f64 = 0.0
+    var vv: f64 = 0.0
+    for i in 0..n {
+        vbv += u[i] * v[i]
+        vv += v[i] * v[i]
+    }
+    let res = math.sqrt(vbv / vv)
+    let elapsed = time.now_ns() - t0
+
+    let chk = fmt_fixed9(res)
+    var sb = StringBuilder.with_capacity(128)
+    sb.push_str("RESULT spectralnorm checksum=")
+    sb.push_str(chk)
+    sb.push_str(" ops=")
+    sb.push_i64(n * n * 40)
+    sb.push_str(" elapsed_ns=")
+    sb.push_i64(elapsed)
+    println(sb.finish())
+    var sb2 = StringBuilder.with_capacity(64)
+    sb2.push_str("CHECKSUM ")
+    sb2.push_str(chk)
+    println(sb2.finish())
+    0
+}

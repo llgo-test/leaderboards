@@ -29,6 +29,7 @@ func defaultCompilerDefs() []registry.CompilerDef {
 		{ID: "go", DisplayName: "Go (gc)", Family: "go", Language: "Go", ColorHex: "#00ADD8", DetectBin: "go", EnvOverride: "GO_BIN", VersionArgs: []string{"version"}, SourceKey: "go_dir", BuildMode: "go", WasmSupported: true},
 		{ID: "llgo", DisplayName: "LLGo (-O2)", Family: "go", Language: "Go", ColorHex: "#2563EB", DetectBin: "llgo", EnvOverride: "LLGO_BIN", VersionArgs: []string{"version"}, SourceKey: "go_dir", BuildMode: "llgo", WasmSupported: true},
 		{ID: "llgo-o3", DisplayName: "LLGo (-O3)", Family: "go", Language: "Go", ColorHex: "#1D4ED8", DetectBin: "llgo", EnvOverride: "LLGO_BIN", VersionArgs: []string{"version"}, SourceKey: "go_dir", BuildMode: "llgo-o3", WasmSupported: true},
+		{ID: "gantry", DisplayName: "Gantry (-O3)", Family: "go", Language: "Go", ColorHex: "#10B981", DetectBin: "gantry", EnvOverride: "GANTRY_BIN", VersionArgs: []string{"version"}, SourceKey: "go_dir", BuildMode: "gantry", WasmSupported: false},
 		{ID: "marmot", DisplayName: "Marmot (MLIR)", Family: "go", Language: "Go", ColorHex: "#D97706", DetectBin: "marmot", EnvOverride: "MARMOT_BIN", VersionArgs: []string{"version"}, SourceKey: "go_dir", BuildMode: "marmot", WasmSupported: true},
 		{ID: "tinygo", DisplayName: "TinyGo", Family: "go", Language: "Go", ColorHex: "#0D9488", DetectBin: "tinygo", EnvOverride: "TINYGO_BIN", VersionArgs: []string{"version"}, SourceKey: "go_dir", BuildMode: "tinygo", WasmSupported: true},
 		{ID: "gccgo", DisplayName: "GCCGo", Family: "go", Language: "Go", ColorHex: "#64748B", DetectBin: "gccgo", EnvOverride: "GCCGO_BIN", VersionArgs: []string{"--version"}, SourceKey: "go_dir", BuildMode: "gccgo", WasmSupported: false},
@@ -470,6 +471,43 @@ func prepareBuildCommand(spec Spec, rc resolvedCompiler, extraFlags []string, ou
 			})
 		}
 
+	case "gantry":
+		srcDir := filepath.Join(spec.Dir, singleSrc)
+		if absSrc, absErr := filepath.Abs(srcDir); absErr == nil {
+			srcDir = absSrc
+		}
+		absOut := outPath
+		if ao, absErr := filepath.Abs(outPath); absErr == nil {
+			absOut = ao
+		}
+		args := []string{"build", srcDir, "--opt", "O3"}
+		args = append(args, extraFlags...)
+		args = append(args, "-o", absOut)
+		cmd = exec.Command(rc.BinPath, args...)
+		cmd.Dir = filepath.Dir(rc.BinPath)
+
+	case "ichor":
+		srcFull := filepath.Join(spec.Dir, singleSrc)
+		if absSrc, absErr := filepath.Abs(srcFull); absErr == nil {
+			srcFull = absSrc
+		}
+		absOut := outPath
+		if ao, absErr := filepath.Abs(outPath); absErr == nil {
+			absOut = ao
+		}
+		args := []string{"build"}
+		if spec.Wasm {
+			args = append(args, "--target", "wasm32")
+		}
+		args = append(args, extraFlags...)
+		args = append(args, srcFull, "-o", absOut)
+		cmd = exec.Command(rc.BinPath, args...)
+		if rootDir := os.Getenv("ICHOR_ROOT"); rootDir != "" {
+			cmd.Dir = rootDir
+		} else {
+			cmd.Dir = filepath.Dir(rc.BinPath)
+		}
+
 	case "taut":
 		args := []string{"build", filepath.Join(spec.Dir, singleSrc), "--opt", "O3"}
 		if spec.Wasm {
@@ -488,7 +526,14 @@ func prepareBuildCommand(spec Spec, rc resolvedCompiler, extraFlags []string, ou
 			return nil, nil, fmt.Errorf("compiler %s has no command template for wasm=%v", def.ID, spec.Wasm)
 		}
 		srcFull := filepath.Join(spec.Dir, singleSrc)
-		expanded := expandTemplateCmd(tmpl, rc.BinPath, srcFull, spec.Dir, outPath, extraFlags)
+		if absSrc, absErr := filepath.Abs(srcFull); absErr == nil {
+			srcFull = absSrc
+		}
+		absOut := outPath
+		if ao, absErr := filepath.Abs(outPath); absErr == nil {
+			absOut = ao
+		}
+		expanded := expandTemplateCmd(tmpl, rc.BinPath, srcFull, spec.Dir, absOut, extraFlags)
 		if len(expanded) == 0 {
 			return nil, nil, fmt.Errorf("compiler %s expanded command is empty", def.ID)
 		}
